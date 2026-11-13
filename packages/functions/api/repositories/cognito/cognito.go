@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 
+	"alexandria.isnan.eu/functions/internal/domain"
 	"alexandria.isnan.eu/functions/internal/slices"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
@@ -43,9 +44,10 @@ func (i *idp) GetUserIdFromUserName(userName string) (string, error) {
 	}
 
 	if len(out.Users) == 0 {
-		msg := fmt.Sprintf("No user with email: %s", userName)
-		log.Warn().Msg(msg)
-		return "", errors.New(msg)
+		// An unknown recipient is a client mistake (404), unlike a user lacking custom:Id below.
+		err := fmt.Errorf("%w: no user with email %s", domain.ErrUserNotFound, userName)
+		log.Warn().Msg(err.Error())
+		return "", err
 	}
 
 	u := out.Users[0]
