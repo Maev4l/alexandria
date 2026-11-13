@@ -6,6 +6,20 @@ Application which manages personal libraries.
 
 ![Design](./documentation/architecture.jpg)
 
+## Backend integration tests
+
+The Go adapters are exercised against a local AWS Emulator container (build tag `integration`),
+so no AWS account is needed and the production table can never be touched.
+
+```
+make -C ../platform/aws-emulator update   # once: builds the shared `aws-emulator` image
+make backend-test-integration             # starts a fresh emulator, runs the tests, removes it
+```
+
+The emulator listens on `127.0.0.1:9298`; pass `EMULATOR_PORT=...` to
+`make -C packages/functions test-integration` to change it. Plain `go test ./...` skips these tests
+and needs no emulator.
+
 ## Web client
 
 The app at `alexandria.isnan.eu` is `packages/web-client-v3` — React 19 + Vite 6 + Tailwind 4,

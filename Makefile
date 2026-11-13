@@ -11,7 +11,7 @@ IMAGE        := alexandria/images-processing
 TF           := terraform -chdir=packages/infrastructure
 
 .DEFAULT_GOAL := help
-.PHONY: help cli-build infra-apply infra-output backend-build backend-deploy \
+.PHONY: help cli-build infra-apply infra-output backend-build backend-test-integration backend-deploy \
         frontend-build frontend-sync frontend-invalidate frontend-deploy \
         frontend-serve frontend-preview resync-index
 
@@ -69,6 +69,9 @@ backend-build: ## Build backend functions + images-processing arm64 image (was b
 	docker buildx build --platform linux/arm64 -t $(IMAGE) -f ./packages/functions/images-processing/Dockerfile ./packages/functions/images-processing --provenance false
 	docker tag $(IMAGE) $(ECR_REGISTRY)/$(IMAGE)
 	docker image prune --force
+
+backend-test-integration: ## Run backend integration tests against the AWS Emulator
+	make -C packages/functions test-integration
 
 backend-deploy: ## Package, push image to ECR, then apply infra (was backend:deploy)
 	make -C packages/functions package

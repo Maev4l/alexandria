@@ -109,6 +109,30 @@ It is written in Golang.
 
 Related to the search feature: `.claude/search.md`.
 
+### Integration tests
+
+Go integration tests (`*_integration_test.go`, build tag `integration`) run against a local AWS
+Emulator container; plain `go test ./...` compiles none of them. Entry point:
+`make backend-test-integration` (`packages/functions` Makefile: `emulator-up`, `emulator-down`,
+`test-integration`). The container is `alexandria-aws-emulator-<port>` (default port 9298),
+loopback only, with state in memory.
+
+- Helper package: `packages/functions/internal/emulatortest` (`Config`, `Run`, `CreateTable`,
+  `CreateBucket`, `PutSecureParameter`, `CreateUserPool`, `CreateUser`, `UserAttribute`,
+  `CreateTopic`, `SkipIfUnsupported`, `SkipKnownGap`, `Version`). `Config` refuses any endpoint
+  that is not loopback and any STS account other than `000000000000`, so a shell with real AWS
+  credentials cannot reach AWS. The Makefile strips real credentials from the test environment.
+- Schema mirrors Terraform: table = `dynamodb.tf` (PK/SK, GSI1, GSI2, ALL projection),
+  user pool custom attributes = `cognito.tf`.
+- Fixed environment exported by the Makefile: `REGION=eu-central-1`, `DYNAMODB_TABLE_NAME=alexandria`,
+  `S3_PICTURES_BUCKET` and `S3_INDEX_BUCKET` = `alexandria-test`,
+  `GLOBAL_INDEX_FILE_NAME=global-index.tar.gz`, `SHARE_LIBRARIES_FILE_NAME=shared-libraries.json`,
+  `LEK_SECRET_KEY=alexandria.lastevaluatedkey.secret`, `EMULATOR_VERSION`.
+- Skip policy: an emulator gap is a skip naming the operation and the emulator version
+  (`SkipIfUnsupported` on `NotImplemented`, `SkipKnownGap` otherwise), never a silent pass or a
+  failure. Production code is not bent to suit the emulator.
+- `make lint` and `make format` pass `--build-tags integration` so these files are linted too.
+
 ## Infrastructure
 
 The infrastrucuture is hosted on AWS and everything is deployed via Terraform (`packages/infrastructure`)
