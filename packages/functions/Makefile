@@ -57,9 +57,10 @@ package: package-api package-indexer package-consistency-manager package-user-on
 lint:
 	golangci-lint run --build-tags integration ./...
 
-# Format all Go code, integration tests included
+# Format all Go code. Formatters read source text, so build tags are irrelevant here
+# (and `golangci-lint fmt` has no --build-tags flag).
 format:
-	golangci-lint fmt --build-tags integration ./...
+	golangci-lint fmt ./...
 
 # Integration tests run against a local AWS Emulator container instead of real AWS, so
 # they need no AWS account and can never touch the production table. Each
