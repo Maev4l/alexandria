@@ -45,6 +45,24 @@ describe('share conflicts', () => {
     expect(input).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('clears the field error when the email is edited', async () => {
+    vi.mocked(librariesApi.share).mockRejectedValue(new ApiError('x', 409));
+    const input = await submitShare();
+    await screen.findByText('This library is already shared with that reader.');
+    await userEvent.type(input, 'y');
+    expect(screen.queryByText('This library is already shared with that reader.')).toBeNull();
+    expect(input).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('clears the field error when leaving share mode', async () => {
+    vi.mocked(librariesApi.share).mockRejectedValue(new ApiError('x', 409));
+    await submitShare();
+    await screen.findByText('This library is already shared with that reader.');
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Share' }));
+    expect(screen.queryByText('This library is already shared with that reader.')).toBeNull();
+  });
+
   it('keeps err.message for a 500, in the sheet alert', async () => {
     vi.mocked(librariesApi.share).mockRejectedValue(new ApiError('Boom', 500));
     const input = await submitShare();

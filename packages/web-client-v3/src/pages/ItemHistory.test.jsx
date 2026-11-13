@@ -356,4 +356,30 @@ describe('ItemHistory', () => {
     await screen.findByText(/^lent$/i);
     expect(screen.queryByRole('button', { name: /clear the record/i })).toBeNull();
   });
+
+  // The backend refuses to clear history while the item is lent, so retrying can never succeed
+  // until the item is returned: the copy must say that, not claim the item "changed".
+  it('on a 409, says to return the item first and re-reads the item', async () => {
+    let itemReads = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        const path = String(url);
+        if (path.endsWith('/libraries')) return jsonResponse(200, { libraries });
+        if (options.method === 'DELETE' && path.includes('/events')) {
+          return jsonResponse(409, { message: 'conflict' });
+        }
+        if (path.endsWith('/items/item-lent')) itemReads += 1;
+        const result = handleMockRequest('GET', path);
+        return jsonResponse(result.status, result.body);
+      }),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: /clear the record/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /clear for good/i }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Mark this item returned before clearing its record.');
+    expect(alert).not.toHaveTextContent('changed since you opened it');
+    await waitFor(() => expect(itemReads).toBe(2));
+  });
 });

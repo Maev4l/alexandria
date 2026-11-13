@@ -75,7 +75,12 @@ const LibraryActionsSheet = ({ library, open, onClose, onChanged, onDeleted }) =
             // to appear in the recipient's search. Say so rather than let it look broken.
             error={emailError}
             hint="They get read-only access. Search may take a moment to catch up."
-            onChange={(event) => setEmail(event.target.value)}
+            // The message describes the address that was submitted; once it is edited it no
+            // longer applies, so it must not linger until the next submit.
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setEmailError(null);
+            }}
           />
           {/* Paired, for the same reason lend is. Share was the identical one-way door: only a
               field and a primary, so a mistaken tap could be escaped only by a key a phone does
@@ -114,7 +119,14 @@ const LibraryActionsSheet = ({ library, open, onClose, onChanged, onDeleted }) =
                 An email address
               </p>
             )}
-            <PlateButton variant="secondary" onClick={() => setMode('menu')}>
+            <PlateButton
+              variant="secondary"
+              onClick={() => {
+                // Leaving share mode drops its field error too, or it would reappear on re-entry.
+                setEmailError(null);
+                setMode('menu');
+              }}
+            >
               Back
             </PlateButton>
           </div>

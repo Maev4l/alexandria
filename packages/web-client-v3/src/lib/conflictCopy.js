@@ -6,3 +6,4 @@ export const ITEM_CHANGED = 'This item changed since you opened it.';
 export const UNSHARE_FIRST = 'Unshare this library from every reader before deleting it.';
 export const NO_SUCH_READER = 'No reader has that email address.';
 export const ALREADY_SHARED = 'This library is already shared with that reader.';
+export const RETURN_FIRST = 'Mark this item returned before clearing its record.';

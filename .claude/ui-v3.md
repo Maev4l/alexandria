@@ -249,9 +249,11 @@ flag and reads `CONTINUES`.
 Every frame is portrait 2:3. **Type is not marked** (`DESIGN.md` §4). Lent items carry the Overprint
 Stamp. Tapping the header title scrolls to top. Long-press an owned item → ItemActionsSheet: Edit, Lend
 (inline name form), Return, Delete.
-Lend, Return (also on item detail) and Clear the record (item history) answer 409 with
-`This item changed since you opened it.` in the screen's existing alert, and re-read the item
-through the screen's own path (`onChanged` / `onLent` / `load()`). Other statuses keep `err.message`.
+Lend and Return (also on item detail) answer 409 with `This item changed since you opened it.`
+in the screen's existing alert, and re-read the item through the screen's own path
+(`onChanged` / `onLent` / `load()`). Clear the record (item history) answers 409 with
+`Mark this item returned before clearing its record.` (the backend never clears the history of a
+lent item, so retrying cannot succeed) and also re-reads via `load()`. Other statuses keep `err.message`.
 **States:** loading; empty; end-of-list; error; pull-to-refresh; infinite scroll appending pages at 30.
 **API:** `GET /libraries/{libraryId}/items?limit=&nextToken=` (limit ≤50);
 `GET /libraries/{libraryId}/collections`.

@@ -38,18 +38,18 @@ export class PendingApprovalError extends Error {
 // Keyed by status only for 400, which is validation and genuinely generic across every form in
 // the app.
 //
-// 409 is deliberately generic too, even though its only live source today
-// (`handlers/collections.go`'s CreateCollection and UpdateCollection, confirmed by grepping the
-// whole `api` package for `StatusConflict` — two call sites, both "duplicate name") is always a
-// duplicate collection name. That is a fact about ONE FIELD on ONE FORM, not about "the request",
-// so it does not belong in an app-wide status map: NewCollection.jsx and EditCollection.jsx both
-// intercept `err.status === 409` before this copy is ever read, and set their own field-level
-// message naming the collection ("duplicate-name rejection surfaced on the field, not
-// as a toast"). An earlier version of this entry named "library" specifically — wrong even for
-// the endpoint that exists, since the conflict is the collection's name, not the library's — and
-// would go on being wrong for any future 409 this map has no way to know about. One path per
-// condition: the field owns the specific copy, this entry is only the honest fallback if a 409
-// ever reaches here unhandled.
+// 409 is deliberately generic too. The backend now answers it for several unrelated conditions:
+// a duplicate collection name (CreateCollection/UpdateCollection), sharing a library that is
+// already shared with that reader, deleting a library that is still shared, lending an item that
+// is already lent, returning one that is not lent, and clearing the history of a lent item. That
+// is a fact about ONE CONDITION ON ONE SCREEN each, not about "the request", so none of it
+// belongs in an app-wide status map: each of those screens intercepts `err.status === 409`
+// before this copy is ever read and says what to fix (see `lib/conflictCopy.js` and the
+// duplicate-name field message in NewCollection.jsx/EditCollection.jsx). An earlier version of
+// this entry named "library" specifically — wrong even then, since the conflict was the
+// collection's name — and would go on being wrong for any 409 this map has no way to know about.
+// One path per condition: the screen owns the specific copy, this entry is only the honest
+// fallback if a 409 ever reaches here unhandled.
 const STATUS_COPY = {
   400: 'That request was not accepted. Check what you entered and try again.',
   404: 'That could not be found. It may have been moved or deleted.',

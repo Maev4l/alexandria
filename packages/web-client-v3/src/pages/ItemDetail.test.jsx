@@ -399,6 +399,31 @@ describe('the primary action acts or asks for exactly what it needs — never a 
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('on a 409 from Mark returned, says the item changed and re-reads it', async () => {
+    let itemReads = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        const path = String(url);
+        const reply = (status, body) => ({
+          ok: status < 400,
+          status,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => body,
+        });
+        if (path.endsWith('/libraries')) return reply(200, { libraries });
+        if (options.method === 'POST' && path.includes('/events')) return reply(409, {});
+        if (path.endsWith('/items/item-lent')) itemReads += 1;
+        const result = handleMockRequest('GET', path);
+        return reply(result.status, result.body);
+      }),
+    );
+    renderPage('item-lent');
+    await userEvent.click(await screen.findByRole('button', { name: /mark returned/i }));
+    expect(await screen.findByText('This item changed since you opened it.')).toBeInTheDocument();
+    await waitFor(() => expect(itemReads).toBe(2));
+  });
+
   it('posts the RETURNED event and confirms as a toast once the item is re-read', async () => {
     renderPage('item-lent');
     await userEvent.click(await screen.findByRole('button', { name: /mark returned/i }));

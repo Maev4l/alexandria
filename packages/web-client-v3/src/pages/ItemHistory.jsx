@@ -6,7 +6,7 @@ import PlateButton from '@/components/imprint/PlateButton.jsx';
 import Sheet from '@/components/imprint/Sheet.jsx';
 import { eventsApi, itemsApi } from '@/api';
 import { pairLoanEvents } from '@/lib/loans';
-import { ITEM_CHANGED } from '@/lib/conflictCopy.js';
+import { RETURN_FIRST } from '@/lib/conflictCopy.js';
 import { useLibraries } from '@/state/LibrariesContext.jsx';
 import { useToast } from '@/state/ToastContext.jsx';
 
@@ -105,8 +105,10 @@ const ItemHistory = () => {
       // the record" button would make them confirm twice for one failed attempt — the same
       // choice item detail's delete makes.
       if (err.status === 409) {
-        // Still lent (or lent since the page loaded): re-read so the record shows who has it.
-        setClearError(ITEM_CHANGED);
+        // The backend never clears history while the item is lent, so this is not a stale-page
+        // problem: retrying repeats it until the item is returned. Say so, and re-read so the
+        // screen reflects the current state.
+        setClearError(RETURN_FIRST);
         await load().catch(() => {});
       } else {
         setClearError(err.message);
@@ -267,7 +269,7 @@ const ItemHistory = () => {
         )}
         <p className="mb-4 text-sm">
           Clear the record for <strong>{title}</strong>? This deletes every lending event for
-          this item, including who has it now. The item itself stays. This cannot be undone.
+          this item. The item itself stays. This cannot be undone.
         </p>
         <div className="flex gap-2">
           <PlateButton variant="danger" disabled={isClearing} onClick={clearHistory}>
