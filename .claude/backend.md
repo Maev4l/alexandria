@@ -151,7 +151,7 @@ loopback only, with state in memory.
   emulator rejects the `ListUsers` filter `email = '...'` ("Error while parsing filter"). The
   unknown-email to 404 mapping is pinned by unit tests instead (`api/repositories/cognito/cognito_test.go`,
   `api/services/libraries_test.go`).
-- `make lint` and `make format` pass `--build-tags integration` so these files are linted too.
+- `make lint` passes `--build-tags integration` so these files are linted too (`make format` does not: formatters read source text, so tags are irrelevant).
 
 ## Infrastructure
 
