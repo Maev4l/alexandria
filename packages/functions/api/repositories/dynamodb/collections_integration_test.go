@@ -164,3 +164,45 @@ func TestGetMaxOrderInCollection_ReturnsHighestOrder(t *testing.T) {
 		t.Errorf("empty collection = (%d, %v), want (0, nil)", empty, err)
 	}
 }
+
+func TestUpdateCollection_PersistsNameAndDescription(t *testing.T) {
+	l := newLibrary(identifier.NewId(), "Parent")
+	mustPutLibrary(t, l)
+	c := newCollection(l, "Old name")
+	mustPutCollection(t, c)
+
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	renamed := *c
+	renamed.Name = "New name"
+	renamed.Description = "new description"
+	renamed.UpdatedAt = &now
+	if err := repo.UpdateCollection(&renamed); err != nil {
+		t.Fatalf("UpdateCollection: %v", err)
+	}
+
+	got, err := repo.GetCollection(c.OwnerId, c.LibraryId, c.Id)
+	if err != nil {
+		t.Fatalf("GetCollection: %v", err)
+	}
+	if got.Name != "New name" || got.Description != "new description" {
+		t.Errorf("collection = %q / %q, want the new values", got.Name, got.Description)
+	}
+	// The by-name lookup runs on GSI1SK, so it proves the sort key followed the rename.
+	if byName, err := repo.GetCollectionByName(c.OwnerId, c.LibraryId, "New name"); err != nil || byName == nil || byName.Id != c.Id {
+		t.Errorf("GetCollectionByName(new) = %+v, %v; want the renamed collection", byName, err)
+	}
+}
+
+func TestDeleteCollection_RemovesTheRow(t *testing.T) {
+	l := newLibrary(identifier.NewId(), "Parent")
+	mustPutLibrary(t, l)
+	c := newCollection(l, "Doomed")
+	mustPutCollection(t, c)
+
+	if err := repo.DeleteCollection(c); err != nil {
+		t.Fatalf("DeleteCollection: %v", err)
+	}
+	if _, err := repo.GetCollection(c.OwnerId, c.LibraryId, c.Id); !errors.Is(err, domain.ErrCollectionNotFound) {
+		t.Fatalf("Get after delete err = %v, want ErrCollectionNotFound", err)
+	}
+}

@@ -334,7 +334,10 @@ func (d *dynamo) UnshareLibrary(s *domain.UnshareLibrary) error {
 				"PK": &types.AttributeValueMemberS{Value: persistence.MakeLibraryPK(s.SharedFromUserId)},
 				"SK": &types.AttributeValueMemberS{Value: persistence.MakeLibrarySK(s.LibraryId)},
 			},
-			UpdateExpression: aws.String("SET SharedTo = :sharedTo"),
+			// Without this condition the update would create a bare library record when the
+			// library was deleted after the service looked it up.
+			ConditionExpression: aws.String("attribute_exists(PK)"),
+			UpdateExpression:    aws.String("SET SharedTo = :sharedTo"),
 			ExpressionAttributeValues: map[string]types.AttributeValue{
 				":sharedTo": newSharedToAttr,
 			},
@@ -346,8 +349,12 @@ func (d *dynamo) UnshareLibrary(s *domain.UnshareLibrary) error {
 	})
 
 	if err != nil {
-		// The only conditions are the share-record deletes: one failing means the
-		// library is not shared with that user.
+		// The library update is the last transaction item. When its own condition failed the
+		// library is gone; otherwise a share-record delete failed, meaning the library is not
+		// shared with that user.
+		if transactItemConditionFailed(err, len(transactItems)-1) {
+			return domain.ErrLibraryNotFound
+		}
 		if conditionFailed(err) {
 			return domain.ErrShareNotFound
 		}

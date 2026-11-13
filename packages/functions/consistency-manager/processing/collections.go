@@ -104,7 +104,8 @@ func UpdateCollectionHandler(client *dynamodb.Client, evt *events.DynamoDBEventR
 			// Compute new GSI1SK with the new collection name
 			newGSI1SK := persistence.MakeLibraryItemGSI1SK(record.Title, &collection_new.Name, record.Order)
 
-			// One SET per attribute: PartiQL for DynamoDB rejects comma-separated assignments.
+			// One SET per attribute: that is the form the AWS PartiQL UPDATE documentation shows, and
+			// the comma-separated form (undocumented) was rejected by the emulator.
 			params, _ := attributevalue.MarshalList([]interface{}{
 				collection_new.Name,
 				newGSI1SK,
@@ -199,8 +200,9 @@ func DeleteCollectionHandler(client *dynamodb.Client, evt *events.DynamoDBEventR
 			})
 
 			// Set CollectionId, CollectionName, Order to NULL.
-			// DynamoDB PartiQL has no comma-separated assignments: each attribute needs its own
-			// SET, otherwise the statement is rejected and (errors being swallowed) nothing changes.
+			// One SET per attribute, as the AWS PartiQL UPDATE documentation shows. The
+			// comma-separated form is undocumented and the emulator rejected it; since errors
+			// here are swallowed, a rejected statement would silently change nothing.
 			requests = append(requests, types.BatchStatementRequest{
 				Statement:  aws.String(fmt.Sprintf("UPDATE \"%s\" SET CollectionId=NULL SET CollectionName=NULL SET \"Order\"=NULL SET GSI1SK=? WHERE PK=? AND SK=?", tableName)),
 				Parameters: params,

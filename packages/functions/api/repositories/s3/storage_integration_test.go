@@ -274,9 +274,15 @@ func TestGetBlugeIndex_DownloadsAndUnpacksArchive(t *testing.T) {
 		t.Fatalf("search: %v", err)
 	}
 	found := 0
-	for m, err := dmi.Next(); m != nil; m, err = dmi.Next() {
+	// An iterator error ends the loop with a nil match, so it is checked on every step; a
+	// failing iteration must not be mistaken for "no more results".
+	for {
+		m, err := dmi.Next()
 		if err != nil {
 			t.Fatalf("iterate: %v", err)
+		}
+		if m == nil {
+			break
 		}
 		found++
 	}

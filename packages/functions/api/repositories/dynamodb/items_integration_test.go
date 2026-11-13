@@ -352,3 +352,63 @@ func TestItemEvents_PutQueryDelete(t *testing.T) {
 		t.Errorf("entries after delete = %+v, want none", history.Entries)
 	}
 }
+
+func TestUpdateLibraryItem_PersistsChangesAndResortsGSI1(t *testing.T) {
+	l := mustPutLibraryForItems(t)
+	book := newBook(l, "Dune")
+	mustPutItem(t, book)
+
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	changed := *book
+	changed.Title = "Children of Dune"
+	changed.Summary = "a new summary"
+	changed.Authors = []string{"Someone Else"}
+	changed.UpdatedAt = &now
+	if err := repo.UpdateLibraryItem(&changed); err != nil {
+		t.Fatalf("UpdateLibraryItem: %v", err)
+	}
+
+	pk, sk := persistence.MakeLibraryItemPK(l.OwnerId), persistence.MakeLibraryItemSK(l.Id, book.Id)
+	if got := rawStringAttr(t, pk, sk, "Title"); got != "Children of Dune" {
+		t.Errorf("Title = %q", got)
+	}
+	if got := rawStringAttr(t, pk, sk, "Summary"); got != "a new summary" {
+		t.Errorf("Summary = %q", got)
+	}
+	// The sort key is derived from the title: a stale one would leave the item mis-ordered.
+	if got := rawStringAttr(t, pk, sk, "GSI1SK"); got != persistence.MakeLibraryItemGSI1SK("Children of Dune", nil, nil) {
+		t.Errorf("GSI1SK = %q, want it rebuilt from the new title", got)
+	}
+	got, err := repo.GetLibraryItem(l.OwnerId, l.Id, book.Id)
+	if err != nil {
+		t.Fatalf("GetLibraryItem: %v", err)
+	}
+	if !slices.Equal(got.Authors, []string{"Someone Else"}) {
+		t.Errorf("Authors = %v", got.Authors)
+	}
+}
+
+func TestDeleteLibraryItem_RemovesTheItemAndDecrementsTotalItems(t *testing.T) {
+	l := mustPutLibraryForItems(t)
+	keep, drop := newBook(l, "Keep"), newBook(l, "Drop")
+	mustPutItem(t, keep)
+	mustPutItem(t, drop)
+
+	if err := repo.DeleteLibraryItem(drop); err != nil {
+		t.Fatalf("DeleteLibraryItem: %v", err)
+	}
+
+	if rawItemExists(t, persistence.MakeLibraryItemPK(l.OwnerId), persistence.MakeLibraryItemSK(l.Id, drop.Id)) {
+		t.Error("the deleted item is still in the table")
+	}
+	if !rawItemExists(t, persistence.MakeLibraryItemPK(l.OwnerId), persistence.MakeLibraryItemSK(l.Id, keep.Id)) {
+		t.Error("the other item was deleted too")
+	}
+	lib, err := repo.GetLibrary(l.OwnerId, l.Id)
+	if err != nil {
+		t.Fatalf("GetLibrary: %v", err)
+	}
+	if lib.TotalItems != 1 {
+		t.Errorf("TotalItems = %d, want 1", lib.TotalItems)
+	}
+}

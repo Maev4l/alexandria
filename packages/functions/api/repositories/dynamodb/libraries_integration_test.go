@@ -260,3 +260,112 @@ func TestGetSharedLibrary_NotShared_ReturnsEmpty(t *testing.T) {
 		t.Fatalf("GetSharedLibrary = %q, %v; want \"\", nil", ownerId, err)
 	}
 }
+
+// rawStringAttr reads one string attribute straight from the table, so persistence
+// assertions do not depend on the repository mapping under test.
+func rawStringAttr(t *testing.T, pk, sk, attr string) string {
+	t.Helper()
+	out, err := awsddb.NewFromConfig(emuCfg).GetItem(context.Background(), &awsddb.GetItemInput{
+		TableName:      aws.String(tableName),
+		ConsistentRead: aws.Bool(true),
+		Key: map[string]types.AttributeValue{
+			"PK": &types.AttributeValueMemberS{Value: pk},
+			"SK": &types.AttributeValueMemberS{Value: sk},
+		},
+	})
+	if err != nil {
+		t.Fatalf("raw GetItem: %v", err)
+	}
+	s, ok := out.Item[attr].(*types.AttributeValueMemberS)
+	if !ok {
+		t.Fatalf("attribute %s missing or not a string on %s/%s", attr, pk, sk)
+	}
+	return s.Value
+}
+
+func TestUpdateLibrary_PersistsTheRenameAndResortsGSI1(t *testing.T) {
+	owner := identifier.NewId()
+	a := newLibrary(owner, "Alpha")
+	b := newLibrary(owner, "Bravo")
+	mustPutLibrary(t, a)
+	mustPutLibrary(t, b)
+
+	// Renaming Alpha past Bravo only changes the query order if GSI1SK was rewritten too.
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	renamed := *a
+	renamed.Name = "Zulu"
+	renamed.Description = "new description"
+	renamed.UpdatedAt = &now
+	if err := repo.UpdateLibrary(&renamed); err != nil {
+		t.Fatalf("UpdateLibrary: %v", err)
+	}
+
+	got, err := repo.GetLibrary(owner, a.Id)
+	if err != nil {
+		t.Fatalf("GetLibrary: %v", err)
+	}
+	if got.Name != "Zulu" || got.Description != "new description" {
+		t.Errorf("library = %q / %q, want the new name and description", got.Name, got.Description)
+	}
+	if sk := rawStringAttr(t, persistence.MakeLibraryPK(owner), persistence.MakeLibrarySK(a.Id), "GSI1SK"); sk != persistence.MakeLibraryGSI1SK("Zulu") {
+		t.Errorf("GSI1SK = %q, want it rebuilt from the new name", sk)
+	}
+
+	list, err := repo.QueryLibraries(owner)
+	if err != nil {
+		t.Fatalf("QueryLibraries: %v", err)
+	}
+	if len(list) != 2 || list[0].Id != b.Id || list[1].Id != a.Id {
+		t.Fatalf("order = %+v, want Bravo then the renamed Zulu", list)
+	}
+}
+
+func TestQueryLibraries_ListsALibrarySharedWithTheRecipient(t *testing.T) {
+	l := newLibrary(identifier.NewId(), "Lent out")
+	mustPutLibrary(t, l)
+	recipient := identifier.NewId()
+	if err := repo.ShareLibrary(newShare(l, recipient, "reader")); err != nil {
+		t.Fatalf("ShareLibrary: %v", err)
+	}
+
+	got, err := repo.QueryLibraries(recipient)
+	if err != nil {
+		t.Fatalf("QueryLibraries: %v", err)
+	}
+	if len(got) != 1 || got[0].Id != l.Id || got[0].Name != l.Name {
+		t.Fatalf("libraries = %+v, want exactly the shared library", got)
+	}
+	if got[0].SharedFrom == nil || *got[0].SharedFrom != l.OwnerName {
+		t.Errorf("SharedFrom = %v, want %q", got[0].SharedFrom, l.OwnerName)
+	}
+}
+
+func TestUnshareLibrary_DeletedLibrary_ReturnsLibraryNotFoundAndKeepsItDeleted(t *testing.T) {
+	// A library deleted between the service's lookup and the transaction must not be
+	// resurrected as a bare record carrying only SharedTo.
+	l := newLibrary(identifier.NewId(), "Deleted meanwhile")
+	mustPutLibrary(t, l)
+	sharedTo := identifier.NewId()
+	if err := repo.ShareLibrary(newShare(l, sharedTo, "reader")); err != nil {
+		t.Fatalf("ShareLibrary: %v", err)
+	}
+	if err := repo.DeleteLibrary(l); err != nil {
+		t.Fatalf("DeleteLibrary: %v", err)
+	}
+
+	err := repo.UnshareLibrary(&domain.UnshareLibrary{
+		SharedFromUserId: l.OwnerId,
+		SharedToUserIds:  []string{sharedTo},
+		LibraryId:        l.Id,
+		NewSharedToList:  []string{},
+	})
+	if !errors.Is(err, domain.ErrLibraryNotFound) {
+		t.Fatalf("err = %v, want ErrLibraryNotFound", err)
+	}
+	if rawItemExists(t, persistence.MakeLibraryPK(l.OwnerId), persistence.MakeLibrarySK(l.Id)) {
+		t.Error("a phantom library record was created")
+	}
+	if !rawItemExists(t, persistence.MakeSharedLibraryPK(sharedTo), persistence.MakeSharedLibrarySK(l.Id)) {
+		t.Error("the share record was deleted although the transaction must be atomic")
+	}
+}

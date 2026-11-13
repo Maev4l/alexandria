@@ -155,8 +155,14 @@ func searchIds(t *testing.T, terms ...string) map[string]bool {
 	dmi, err := reader.Search(context.Background(), bluge.NewAllMatches(searchindex.TextQuery(terms)))
 	must(t, err)
 	ids := map[string]bool{}
-	for match, err := dmi.Next(); match != nil; match, err = dmi.Next() {
+	// An iterator error ends the loop with a nil match, so it is checked on every step: otherwise
+	// a failing iteration would look like "no more results" and silently shrink the id set.
+	for {
+		match, err := dmi.Next()
 		must(t, err)
+		if match == nil {
+			break
+		}
 		must(t, match.VisitStoredFields(func(field string, value []byte) bool {
 			if field == "_id" {
 				ids[string(value)] = true

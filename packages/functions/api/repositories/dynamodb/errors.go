@@ -27,3 +27,15 @@ func conditionFailed(err error) bool {
 	}
 	return false
 }
+
+// transactItemConditionFailed reports whether the transaction item at the given position was
+// the one rejected by its condition. It lets a caller with several conditions in one
+// transaction tell apart which precondition did not hold.
+func transactItemConditionFailed(err error, index int) bool {
+	var canceled *types.TransactionCanceledException
+	if !errors.As(err, &canceled) || index >= len(canceled.CancellationReasons) {
+		return false
+	}
+	code := canceled.CancellationReasons[index].Code
+	return code != nil && *code == "ConditionalCheckFailed"
+}

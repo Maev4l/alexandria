@@ -15,13 +15,17 @@ import (
 // anything else is a server failure whose details must not leak, hence the
 // generic fallback message.
 func respondError(c *gin.Context, err error, fallback string) {
-	log.Error().Msg(err.Error())
+	// 404 and 409 are expected client outcomes, not faults: logging them at Error would page
+	// on-call for every stale link or double-click. Only the fallthrough is a server failure.
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
+		log.Warn().Msg(err.Error())
 		c.JSON(http.StatusNotFound, gin.H{"message": "Not found."})
 	case errors.Is(err, domain.ErrConflict):
+		log.Warn().Msg(err.Error())
 		c.JSON(http.StatusConflict, gin.H{"message": "Conflict."})
 	default:
+		log.Error().Msg(err.Error())
 		c.JSON(http.StatusInternalServerError, gin.H{"message": fallback})
 	}
 }
