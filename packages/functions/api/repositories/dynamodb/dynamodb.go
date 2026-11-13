@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"os"
 	"sync"
 
@@ -128,6 +129,10 @@ func deserializeLek(lek string) (map[string]types.AttributeValue, error) {
 	// Since we know the ciphertext is actually nonce+ciphertext
 	// And len(nonce) == NonceSize(). We can separate the two.
 	nonceSize := gcm.NonceSize()
+	// A truncated token must be rejected, not sliced: it is client-supplied input.
+	if len(dec) < nonceSize {
+		return nil, errors.New("continuation token is too short")
+	}
 	nonce, ciphertext := dec[:nonceSize], dec[nonceSize:]
 
 	plaintext, err := gcm.Open(nil, []byte(nonce), []byte(ciphertext), nil)

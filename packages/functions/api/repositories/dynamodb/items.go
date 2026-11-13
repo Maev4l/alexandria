@@ -467,6 +467,9 @@ func (d *dynamo) DeleteLibraryItem(i *domain.LibraryItem) error {
 	})
 
 	if err != nil {
+		if conditionFailed(err) {
+			return domain.ErrItemNotFound
+		}
 		log.Error().Str("id", i.Id).Msgf("Failed to delete item: %s", err.Error())
 		return err
 	}
@@ -510,6 +513,10 @@ func (d *dynamo) UpdateLibraryItem(i *domain.LibraryItem) error {
 	})
 
 	if err != nil {
+		// Without the condition an update would silently create a partial item.
+		if conditionFailed(err) {
+			return domain.ErrItemNotFound
+		}
 		return err
 	}
 
@@ -1005,6 +1012,9 @@ func deserializePaginationState(token string) (*PaginationState, error) {
 	}
 
 	nonceSize := gcm.NonceSize()
+	if len(dec) < nonceSize {
+		return nil, errors.New("continuation token is too short")
+	}
 	nonce, ciphertext := dec[:nonceSize], dec[nonceSize:]
 
 	plaintext, err := gcm.Open(nil, []byte(nonce), []byte(ciphertext), nil)

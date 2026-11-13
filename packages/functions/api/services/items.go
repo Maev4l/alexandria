@@ -34,9 +34,8 @@ func (s *services) DeleteLibraryItemHistory(ownerId string, libraryId string, it
 	}
 
 	if item.LentTo != nil && len(*item.LentTo) != 0 {
-		msg := "item already lent"
-		log.Error().Str("id", item.Id).Msg(msg)
-		return errors.New(msg)
+		log.Error().Str("id", item.Id).Msg("item already lent")
+		return fmt.Errorf("%w: item already lent", domain.ErrConflict)
 	}
 
 	err = s.db.DeleteItemEvents(item)
@@ -69,9 +68,8 @@ func (s *services) LendItem(ownerId string, libraryId string, itemId string, len
 	}
 
 	if item.LentTo != nil {
-		msg := "item already lent"
-		log.Error().Str("id", itemId).Msg(msg)
-		return errors.New(msg)
+		log.Error().Str("id", itemId).Msg("item already lent")
+		return fmt.Errorf("%w: item already lent", domain.ErrConflict)
 	}
 
 	now := time.Now().UTC()
@@ -91,9 +89,8 @@ func (s *services) ReturnItem(ownerId string, libraryId string, itemId string, f
 	}
 
 	if item.LentTo == nil {
-		msg := "item not lent"
-		log.Error().Str("id", itemId).Msg(msg)
-		return errors.New(msg)
+		log.Error().Str("id", itemId).Msg("item not lent")
+		return fmt.Errorf("%w: item not lent", domain.ErrConflict)
 	}
 
 	now := time.Now().UTC()
@@ -174,9 +171,8 @@ func (s *services) UpdateItem(i *domain.LibraryItem, fetchPic bool) error {
 			return err
 		}
 		if collection == nil {
-			msg := "collection not found"
-			log.Error().Str("collectionId", *i.CollectionId).Msg(msg)
-			return errors.New(msg)
+			log.Error().Str("collectionId", *i.CollectionId).Msg("collection not found")
+			return domain.ErrCollectionNotFound
 		}
 		i.CollectionName = &collection.Name
 
@@ -267,9 +263,8 @@ func (s *services) CreateItem(i *domain.LibraryItem) (*domain.LibraryItem, error
 			return nil, err
 		}
 		if collection == nil {
-			msg := "collection not found"
-			log.Error().Str("collectionId", *i.CollectionId).Msg(msg)
-			return nil, errors.New(msg)
+			log.Error().Str("collectionId", *i.CollectionId).Msg("collection not found")
+			return nil, domain.ErrCollectionNotFound
 		}
 		i.CollectionName = &collection.Name
 
