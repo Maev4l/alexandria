@@ -145,6 +145,12 @@ loopback only, with state in memory.
 - Skip policy: an emulator gap is a skip naming the operation and the emulator version
   (`SkipIfUnsupported` on `NotImplemented`, `SkipKnownGap` otherwise), never a silent pass or a
   failure. Production code is not bent to suit the emulator.
+- Known skips on emulator 1.0.343: `TestGetUserIdFromUserName_ReturnsCustomId`,
+  `TestGetUserIdFromUserName_Unknown_ReturnsUserNotFound` and
+  `TestGetUserIdFromUserName_NoCustomId_ReturnsError` (`api/repositories/cognito`), because the
+  emulator rejects the `ListUsers` filter `email = '...'` ("Error while parsing filter"). The
+  unknown-email to 404 mapping is pinned by unit tests instead (`api/repositories/cognito/cognito_test.go`,
+  `api/services/libraries_test.go`).
 - `make lint` and `make format` pass `--build-tags integration` so these files are linted too.
 
 ## Infrastructure
