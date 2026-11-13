@@ -33,7 +33,7 @@ func (d *dynamo) GetCollection(ownerId string, libraryId string, collectionId st
 
 	if output.Item == nil {
 		log.Info().Str("id", collectionId).Msgf("Collection %s does not exist", collectionId)
-		return nil, nil
+		return nil, domain.ErrCollectionNotFound
 	}
 
 	record := persistence.Collection{}
@@ -220,6 +220,11 @@ func (d *dynamo) UpdateCollection(c *domain.Collection) error {
 	})
 
 	if err != nil {
+		// The attribute_exists condition failing means the collection is gone: a normal
+		// outcome the caller reports as 404, not an infrastructure failure.
+		if conditionFailed(err) {
+			return domain.ErrCollectionNotFound
+		}
 		log.Error().Str("id", c.Id).Msgf("Failed to update collection: %s", err.Error())
 		return err
 	}
@@ -239,6 +244,9 @@ func (d *dynamo) DeleteCollection(c *domain.Collection) error {
 	})
 
 	if err != nil {
+		if conditionFailed(err) {
+			return domain.ErrCollectionNotFound
+		}
 		log.Error().Str("id", c.Id).Msgf("Failed to delete collection: %s", err.Error())
 		return err
 	}

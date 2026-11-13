@@ -2,13 +2,17 @@
 package services
 
 import (
-	"errors"
+	"fmt"
 	"time"
 
 	"alexandria.isnan.eu/functions/internal/domain"
 	"alexandria.isnan.eu/functions/internal/identifier"
 	"github.com/rs/zerolog/log"
 )
+
+// errDuplicateCollectionName is a conflict so the API answers 409, which the web
+// client intercepts to show the "name already taken" message.
+var errDuplicateCollectionName = fmt.Errorf("%w: collection with this name already exists", domain.ErrConflict)
 
 // CreateCollection creates a new collection in a library
 // Enforces unique collection names within a library
@@ -19,9 +23,8 @@ func (s *services) CreateCollection(c *domain.Collection) (*domain.Collection, e
 		return nil, err
 	}
 	if existing != nil {
-		msg := "collection with this name already exists"
-		log.Error().Str("name", c.Name).Msg(msg)
-		return nil, errors.New(msg)
+		log.Error().Str("name", c.Name).Msg("collection with this name already exists")
+		return nil, errDuplicateCollectionName
 	}
 
 	current := time.Now().UTC()
@@ -46,11 +49,6 @@ func (s *services) UpdateCollection(c *domain.Collection) error {
 	if err != nil {
 		return err
 	}
-	if current == nil {
-		msg := "collection not found"
-		log.Error().Str("id", c.Id).Msg(msg)
-		return errors.New(msg)
-	}
 
 	// If name is changing, check for uniqueness
 	if current.Name != c.Name {
@@ -59,9 +57,8 @@ func (s *services) UpdateCollection(c *domain.Collection) error {
 			return err
 		}
 		if existing != nil {
-			msg := "collection with this name already exists"
-			log.Error().Str("name", c.Name).Msg(msg)
-			return errors.New(msg)
+			log.Error().Str("name", c.Name).Msg("collection with this name already exists")
+			return errDuplicateCollectionName
 		}
 	}
 

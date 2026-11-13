@@ -135,13 +135,6 @@ func (h *HTTPHandler) GetCollection(c *gin.Context) {
 		return
 	}
 
-	if collection == nil {
-		c.JSON(http.StatusNotFound, gin.H{
-			"message": "Collection not found",
-		})
-		return
-	}
-
 	c.JSON(http.StatusOK, GetCollectionResponse{
 		Id:          collection.Id,
 		Name:        collection.Name,

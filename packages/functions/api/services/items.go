@@ -168,11 +168,10 @@ func (s *services) UpdateItem(i *domain.LibraryItem, fetchPic bool) error {
 	if i.CollectionId != nil && *i.CollectionId != "" {
 		collection, err := s.db.GetCollection(i.OwnerId, i.LibraryId, *i.CollectionId)
 		if err != nil {
+			if errors.Is(err, domain.ErrCollectionNotFound) {
+				log.Error().Str("collectionId", *i.CollectionId).Msg("collection not found")
+			}
 			return err
-		}
-		if collection == nil {
-			log.Error().Str("collectionId", *i.CollectionId).Msg("collection not found")
-			return domain.ErrCollectionNotFound
 		}
 		i.CollectionName = &collection.Name
 
@@ -260,11 +259,10 @@ func (s *services) CreateItem(i *domain.LibraryItem) (*domain.LibraryItem, error
 	if i.CollectionId != nil && *i.CollectionId != "" {
 		collection, err := s.db.GetCollection(i.OwnerId, i.LibraryId, *i.CollectionId)
 		if err != nil {
+			if errors.Is(err, domain.ErrCollectionNotFound) {
+				log.Error().Str("collectionId", *i.CollectionId).Msg("collection not found")
+			}
 			return nil, err
-		}
-		if collection == nil {
-			log.Error().Str("collectionId", *i.CollectionId).Msg("collection not found")
-			return nil, domain.ErrCollectionNotFound
 		}
 		i.CollectionName = &collection.Name
 
