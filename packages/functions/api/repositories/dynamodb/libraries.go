@@ -32,7 +32,7 @@ func (d *dynamo) GetLibrary(ownerId string, libraryId string) (*domain.Library, 
 
 	if output.Item == nil {
 		log.Error().Str("id", libraryId).Msgf("Library %s does not exist for owner %s", libraryId, ownerId)
-		return nil, errors.New("unknown library")
+		return nil, domain.ErrLibraryNotFound
 	}
 
 	record := persistence.Library{}
@@ -149,6 +149,9 @@ func (d *dynamo) UpdateLibrary(l *domain.Library) error {
 		})
 
 	if err != nil {
+		if conditionFailed(err) {
+			return domain.ErrLibraryNotFound
+		}
 		log.Error().Str("id", l.Id).Msgf("Failed to update library: %s", err.Error())
 		return err
 	}
@@ -343,6 +346,11 @@ func (d *dynamo) UnshareLibrary(s *domain.UnshareLibrary) error {
 	})
 
 	if err != nil {
+		// The only conditions are the share-record deletes: one failing means the
+		// library is not shared with that user.
+		if conditionFailed(err) {
+			return domain.ErrShareNotFound
+		}
 		log.Error().Str("libraryId", s.LibraryId).Msgf("Failed to unshare library: %s", err.Error())
 		return err
 	}
@@ -391,7 +399,10 @@ func (d *dynamo) ShareLibrary(s *domain.ShareLibrary) error {
 						"PK": &types.AttributeValueMemberS{Value: persistence.MakeLibraryPK(s.SharedFromUserId)},
 						"SK": &types.AttributeValueMemberS{Value: persistence.MakeLibrarySK(s.LibraryId)},
 					},
-					UpdateExpression: aws.String("SET SharedTo = list_append(if_not_exists(SharedTo, :emptyList), :sharedTo)"),
+					// Without this condition the update would create a bare library record
+					// when the library was deleted after the service looked it up.
+					ConditionExpression: aws.String("attribute_exists(PK)"),
+					UpdateExpression:    aws.String("SET SharedTo = list_append(if_not_exists(SharedTo, :emptyList), :sharedTo)"),
 					ExpressionAttributeValues: map[string]types.AttributeValue{
 						":sharedTo": &types.AttributeValueMemberL{
 							Value: sharedToList,
@@ -406,6 +417,9 @@ func (d *dynamo) ShareLibrary(s *domain.ShareLibrary) error {
 	})
 
 	if err != nil {
+		if conditionFailed(err) {
+			return domain.ErrLibraryNotFound
+		}
 		log.Error().Str("libraryName", s.LibraryId).Msgf("Failed to share library: %s", err.Error())
 		return err
 	}

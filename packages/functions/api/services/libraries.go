@@ -1,7 +1,6 @@
 package services
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -18,9 +17,9 @@ func (s *services) DeleteLibrary(l *domain.Library) error {
 	}
 
 	if len(libraryToDelete.SharedTo) != 0 {
-		msg := "cannot delete shared library"
-		log.Error().Msg(msg)
-		return errors.New(msg)
+		err := fmt.Errorf("%w: cannot delete shared library", domain.ErrConflict)
+		log.Error().Msg(err.Error())
+		return err
 	}
 
 	err = s.db.DeleteLibrary(l)
@@ -89,9 +88,9 @@ func (s *services) UnshareLibrary(sh *domain.UnshareLibrary) error {
 	sh.SharedToUserIds = make([]string, 0, len(sh.SharedToUserNames))
 	for _, userName := range sh.SharedToUserNames {
 		if library.SharedTo == nil || slices.Index(library.SharedTo, userName) == -1 {
-			msg := fmt.Sprintf("Library %s not shared with %s", sh.LibraryId, userName)
-			log.Error().Msg(msg)
-			return errors.New(msg)
+			err := fmt.Errorf("%w: library %s not shared with %s", domain.ErrShareNotFound, sh.LibraryId, userName)
+			log.Error().Msg(err.Error())
+			return err
 		}
 
 		userId, err := s.idp.GetUserIdFromUserName(userName)
@@ -130,9 +129,9 @@ func (s *services) ShareLibrary(sh *domain.ShareLibrary) error {
 	if libraryToShare.SharedTo != nil {
 		i := slices.Index(libraryToShare.SharedTo, sh.SharedToUserName)
 		if i != -1 {
-			msg := fmt.Sprintf("Library %s already shared with %s", sh.LibraryId, sh.SharedToUserName)
-			log.Error().Msg(msg)
-			return errors.New(msg)
+			err := fmt.Errorf("%w: library %s already shared with %s", domain.ErrConflict, sh.LibraryId, sh.SharedToUserName)
+			log.Error().Msg(err.Error())
+			return err
 		}
 	}
 
