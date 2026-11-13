@@ -104,6 +104,7 @@ func UpdateCollectionHandler(client *dynamodb.Client, evt *events.DynamoDBEventR
 			// Compute new GSI1SK with the new collection name
 			newGSI1SK := persistence.MakeLibraryItemGSI1SK(record.Title, &collection_new.Name, record.Order)
 
+			// One SET per attribute: PartiQL for DynamoDB rejects comma-separated assignments.
 			params, _ := attributevalue.MarshalList([]interface{}{
 				collection_new.Name,
 				newGSI1SK,
@@ -112,7 +113,7 @@ func UpdateCollectionHandler(client *dynamodb.Client, evt *events.DynamoDBEventR
 			})
 
 			requests = append(requests, types.BatchStatementRequest{
-				Statement:  aws.String(fmt.Sprintf("UPDATE \"%s\" SET CollectionName=?, GSI1SK=? WHERE PK=? AND SK=?", tableName)),
+				Statement:  aws.String(fmt.Sprintf("UPDATE \"%s\" SET CollectionName=? SET GSI1SK=? WHERE PK=? AND SK=?", tableName)),
 				Parameters: params,
 			})
 		}
@@ -197,9 +198,11 @@ func DeleteCollectionHandler(client *dynamodb.Client, evt *events.DynamoDBEventR
 				persistence.MakeLibraryItemSK(record.LibraryId, record.Id),
 			})
 
-			// Set CollectionId, CollectionName, Order to NULL
+			// Set CollectionId, CollectionName, Order to NULL.
+			// DynamoDB PartiQL has no comma-separated assignments: each attribute needs its own
+			// SET, otherwise the statement is rejected and (errors being swallowed) nothing changes.
 			requests = append(requests, types.BatchStatementRequest{
-				Statement:  aws.String(fmt.Sprintf("UPDATE \"%s\" SET CollectionId=NULL, CollectionName=NULL, \"Order\"=NULL, GSI1SK=? WHERE PK=? AND SK=?", tableName)),
+				Statement:  aws.String(fmt.Sprintf("UPDATE \"%s\" SET CollectionId=NULL SET CollectionName=NULL SET \"Order\"=NULL SET GSI1SK=? WHERE PK=? AND SK=?", tableName)),
 				Parameters: params,
 			})
 		}
