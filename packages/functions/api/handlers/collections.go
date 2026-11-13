@@ -61,9 +61,7 @@ func (h *HTTPHandler) ListCollections(c *gin.Context) {
 
 	collections, err := h.s.ListCollectionsByLibrary(t.userId, libraryId)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to list collections",
-		})
+		respondError(c, err, "Failed to list collections")
 		return
 	}
 
@@ -116,16 +114,7 @@ func (h *HTTPHandler) CreateCollection(c *gin.Context) {
 
 	result, err := h.s.CreateCollection(&collection)
 	if err != nil {
-		// Check if it's a duplicate name error
-		if strings.Contains(err.Error(), "already exists") {
-			c.JSON(http.StatusConflict, gin.H{
-				"message": err.Error(),
-			})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to create collection",
-		})
+		respondError(c, err, "Failed to create collection")
 		return
 	}
 
@@ -142,9 +131,7 @@ func (h *HTTPHandler) GetCollection(c *gin.Context) {
 
 	collection, err := h.s.GetCollection(t.userId, libraryId, collectionId)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to get collection",
-		})
+		respondError(c, err, "Failed to get collection")
 		return
 	}
 
@@ -199,22 +186,7 @@ func (h *HTTPHandler) UpdateCollection(c *gin.Context) {
 
 	err = h.s.UpdateCollection(&collection)
 	if err != nil {
-		// Check if it's a duplicate name error
-		if strings.Contains(err.Error(), "already exists") {
-			c.JSON(http.StatusConflict, gin.H{
-				"message": err.Error(),
-			})
-			return
-		}
-		if strings.Contains(err.Error(), "not found") {
-			c.JSON(http.StatusNotFound, gin.H{
-				"message": err.Error(),
-			})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to update collection",
-		})
+		respondError(c, err, "Failed to update collection")
 		return
 	}
 
@@ -235,9 +207,7 @@ func (h *HTTPHandler) DeleteCollection(c *gin.Context) {
 
 	err := h.s.DeleteCollection(&collection)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to delete collection",
-		})
+		respondError(c, err, "Failed to delete collection")
 		return
 	}
 

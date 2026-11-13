@@ -40,9 +40,7 @@ func (h *HTTPHandler) DeleteLibrary(c *gin.Context) {
 
 	err := h.s.DeleteLibrary(&library)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to delete library",
-		})
+		respondError(c, err, "Failed to delete library")
 		return
 	}
 
@@ -83,9 +81,7 @@ func (h *HTTPHandler) UpdateLibrary(c *gin.Context) {
 
 	err = h.s.UpdateLibrary(&library)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to update library",
-		})
+		respondError(c, err, "Failed to update library")
 		return
 	}
 
@@ -97,9 +93,7 @@ func (h *HTTPHandler) ListLibraries(c *gin.Context) {
 	libraries, err := h.s.ListLibraries(t.userId)
 
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to query libraries",
-		})
+		respondError(c, err, "Failed to query libraries")
 		return
 	}
 
@@ -185,9 +179,7 @@ func (h *HTTPHandler) UnshareLibrary(c *gin.Context) {
 
 	err = h.s.UnshareLibrary(&sh)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to unshare library",
-		})
+		respondError(c, err, "Failed to unshare library")
 		return
 	}
 
@@ -245,9 +237,7 @@ func (h *HTTPHandler) ShareLibrary(c *gin.Context) {
 	err = h.s.ShareLibrary(&sh)
 
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to share library",
-		})
+		respondError(c, err, "Failed to share library")
 		return
 	}
 
@@ -294,9 +284,7 @@ func (h *HTTPHandler) CreateLibrary(c *gin.Context) {
 	result, err := h.s.CreateLibrary(&library)
 
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to create library",
-		})
+		respondError(c, err, "Failed to create library")
 		return
 	}
 

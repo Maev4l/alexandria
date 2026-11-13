@@ -102,10 +102,7 @@ func (h *HTTPHandler) CreateItemHistoryEvent(c *gin.Context) {
 	}
 
 	if err != nil {
-		log.Error().Msg(err.Error())
-		c.JSON(http.StatusBadRequest, gin.H{
-			"message": err.Error(),
-		})
+		respondError(c, err, "Failed to record item event")
 		return
 	}
 
@@ -121,9 +118,7 @@ func (h *HTTPHandler) DeleteItemHistoryEvents(c *gin.Context) {
 
 	err := h.s.DeleteLibraryItemHistory(t.userId, libraryId, itemId)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to delete item history",
-		})
+		respondError(c, err, "Failed to delete item history")
 		return
 	}
 
@@ -147,9 +142,7 @@ func (h *HTTPHandler) GetItemHistoryEvents(c *gin.Context) {
 
 	history, err := h.s.GetLibraryItemHistory(t.userId, libraryId, itemId, continuationToken, pageSize)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to query item history",
-		})
+		respondError(c, err, "Failed to query item history")
 		return
 	}
 
@@ -225,9 +218,7 @@ func (h *HTTPHandler) UpdateBook(c *gin.Context) {
 
 	err = h.s.UpdateItem(&item, fetchPicture)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to update item",
-		})
+		respondError(c, err, "Failed to update item")
 		return
 	}
 	c.Status(http.StatusOK)
@@ -247,9 +238,7 @@ func (h *HTTPHandler) DeleteItem(c *gin.Context) {
 
 	err := h.s.DeleteItem(&item)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to delete item",
-		})
+		respondError(c, err, "Failed to delete item")
 		return
 	}
 
@@ -306,15 +295,7 @@ func (h *HTTPHandler) CreateBook(c *gin.Context) {
 
 	result, err := h.s.CreateItem(&item)
 	if err != nil {
-		if strings.Contains(err.Error(), "not found") {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"message": err.Error(),
-			})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to create item",
-		})
+		respondError(c, err, "Failed to create item")
 		return
 	}
 
@@ -378,15 +359,7 @@ func (h *HTTPHandler) CreateVideo(c *gin.Context) {
 
 	result, err := h.s.CreateItem(&item)
 	if err != nil {
-		if strings.Contains(err.Error(), "not found") {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"message": err.Error(),
-			})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to create video",
-		})
+		respondError(c, err, "Failed to create video")
 		return
 	}
 
@@ -454,15 +427,7 @@ func (h *HTTPHandler) UpdateVideo(c *gin.Context) {
 
 	err = h.s.UpdateItem(&item, fetchPicture)
 	if err != nil {
-		if strings.Contains(err.Error(), "not found") {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"message": err.Error(),
-			})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to update video",
-		})
+		respondError(c, err, "Failed to update video")
 		return
 	}
 	c.Status(http.StatusOK)
@@ -487,9 +452,7 @@ func (h *HTTPHandler) ListLibraryItems(c *gin.Context) {
 	// Use grouped query for server-side collection grouping
 	content, err := h.s.ListItemsByLibraryGrouped(t.userId, libraryId, continuationToken, pageSize)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to query library items ",
-		})
+		respondError(c, err, "Failed to query library items ")
 		return
 	}
 
@@ -541,16 +504,7 @@ func (h *HTTPHandler) GetLibraryItem(c *gin.Context) {
 
 	item, err := h.s.GetLibraryItem(t.userId, libraryId, itemId)
 	if err != nil {
-		// A missing row is a client-visible outcome, not a server failure.
-		if errors.Is(err, domain.ErrItemNotFound) {
-			c.JSON(http.StatusNotFound, gin.H{
-				"message": "Item not found",
-			})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to get item",
-		})
+		respondError(c, err, "Failed to get item")
 		return
 	}
 

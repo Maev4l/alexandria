@@ -1,8 +1,25 @@
 package domain
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
-// ErrItemNotFound signals that a library item does not exist, as opposed to a
-// failure while reading it. Callers match it with errors.Is to distinguish a
-// missing item (404) from an infrastructure error (500).
-var ErrItemNotFound = errors.New("item not found")
+// ErrNotFound and ErrConflict are the two categories the HTTP layer maps to a
+// status (404 and 409). Every other error is an infrastructure failure (500).
+// Callers match with errors.Is, so any wrapping with %w keeps the category.
+var (
+	ErrNotFound = errors.New("not found")
+	ErrConflict = errors.New("conflict")
+)
+
+// Typed not-found errors keep the entity in the message for logs while still
+// matching ErrNotFound. Conflicts are wrapped where raised, with the reason:
+// fmt.Errorf("%w: already shared", domain.ErrConflict).
+var (
+	ErrLibraryNotFound    = fmt.Errorf("library %w", ErrNotFound)
+	ErrItemNotFound       = fmt.Errorf("item %w", ErrNotFound)
+	ErrCollectionNotFound = fmt.Errorf("collection %w", ErrNotFound)
+	ErrUserNotFound       = fmt.Errorf("user %w", ErrNotFound)
+	ErrShareNotFound      = fmt.Errorf("share %w", ErrNotFound)
+)

@@ -36,6 +36,20 @@ Features:
 - TMDB access token via SSM parameter `alexandria.tmdb.access.token`
 - OCR model via env var `OCR_MODEL` (default: `eu.anthropic.claude-haiku-4-5-20251001-v1:0`)
 
+#### Errors
+
+Services and repositories return the sentinels of `internal/domain/errors.go`; handlers never
+inspect error text. Every post-service failure goes through `respondError`
+(`api/handlers/errors.go`), which matches with `errors.Is`:
+
+| Sentinel | Status |
+|---|---|
+| `domain.ErrNotFound` (and `ErrLibraryNotFound`, `ErrItemNotFound`, `ErrCollectionNotFound`, `ErrUserNotFound`, `ErrShareNotFound`, which wrap it) | 404 |
+| `domain.ErrConflict`, wrapped where raised with the reason: `fmt.Errorf("%w: already shared", domain.ErrConflict)` | 409 |
+| anything else | 500, body carries the handler's generic message |
+
+The 404/409 bodies are fixed (`Not found.` / `Conflict.`): the web client never shows the server message.
+
 It is written in Golang.
 
 ### User onboarding

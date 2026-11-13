@@ -24,9 +24,7 @@ func (h *HTTPHandler) Search(c *gin.Context) {
 
 	items, err := h.s.SearchItems(t.userId, request.Terms)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to search items",
-		})
+		respondError(c, err, "Failed to search items")
 		return
 	}
 
