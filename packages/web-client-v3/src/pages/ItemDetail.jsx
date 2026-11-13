@@ -10,6 +10,7 @@ import { Search } from '@/components/icons';
 import { eventsApi, itemsApi } from '@/api';
 import { detailLineParts } from '@/lib/format';
 import { pairLoanEvents } from '@/lib/loans';
+import { ITEM_CHANGED } from '@/lib/conflictCopy.js';
 import { useLibraries } from '@/state/LibrariesContext.jsx';
 import { useToast } from '@/state/ToastContext.jsx';
 
@@ -205,7 +206,12 @@ const ItemDetail = () => {
       await load();
       confirm(`${item.title} is back`);
     } catch (err) {
-      setActionError(err.message);
+      if (err.status === 409) {
+        setActionError(ITEM_CHANGED);
+        await load().catch(() => {});
+      } else {
+        setActionError(err.message);
+      }
     } finally {
       setIsReturning(false);
     }

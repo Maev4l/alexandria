@@ -3,6 +3,7 @@ import Sheet from '@/components/imprint/Sheet.jsx';
 import Field from '@/components/imprint/Field.jsx';
 import PlateButton from '@/components/imprint/PlateButton.jsx';
 import { eventsApi } from '@/api';
+import { ITEM_CHANGED } from '@/lib/conflictCopy.js';
 import { useToast } from '@/state/ToastContext.jsx';
 
 const NAME_MAX = 50;
@@ -28,7 +29,17 @@ const LendSheet = ({ item, libraryId, open, onClose, onLent }) => {
       confirm(`${item.title} is out with ${borrower.trim()}`);
       onClose();
     } catch (err) {
-      setError(err.message);
+      if (err.status === 409) {
+        // Someone else lent it first: re-read so the screen shows who has it now.
+        setError(ITEM_CHANGED);
+        try {
+          await onLent?.();
+        } catch {
+          // The re-read is best effort; the conflict message above already says what happened.
+        }
+      } else {
+        setError(err.message);
+      }
     } finally {
       setIsBusy(false);
     }

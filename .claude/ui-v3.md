@@ -211,6 +211,10 @@ relevant. Primary action: new library, in a bottom bar.
 
 Owned rows carry a **Row Actions** affordance — the visible duplicate long-press requires — opening
 the LibraryActionsSheet: Edit, Share (inline email form), Unshare, Delete (confirm in place).
+Conflicts say what to fix, never the server's prose (copy in `src/lib/conflictCopy.js`): sharing with
+an unknown email → on the email field, `No reader has that email address.` (404); already shared →
+on the email field, `This library is already shared with that reader.` (409); deleting while shared →
+in the sheet alert, `Unshare this library from every reader before deleting it.` (409).
 Shared-with-me rows have no long-press **and no affordance**, which is how read-only declares itself.
 
 `sharedFrom` is a Cognito username, which for a native signup **is the user's email address**, so a row
@@ -245,6 +249,9 @@ flag and reads `CONTINUES`.
 Every frame is portrait 2:3. **Type is not marked** (`DESIGN.md` §4). Lent items carry the Overprint
 Stamp. Tapping the header title scrolls to top. Long-press an owned item → ItemActionsSheet: Edit, Lend
 (inline name form), Return, Delete.
+Lend, Return (also on item detail) and Clear the record (item history) answer 409 with
+`This item changed since you opened it.` in the screen's existing alert, and re-read the item
+through the screen's own path (`onChanged` / `onLent` / `load()`). Other statuses keep `err.message`.
 **States:** loading; empty; end-of-list; error; pull-to-refresh; infinite scroll appending pages at 30.
 **API:** `GET /libraries/{libraryId}/items?limit=&nextToken=` (limit ≤50);
 `GET /libraries/{libraryId}/collections`.

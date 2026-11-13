@@ -6,6 +6,7 @@ import PlateButton from '@/components/imprint/PlateButton.jsx';
 import Sheet from '@/components/imprint/Sheet.jsx';
 import { eventsApi, itemsApi } from '@/api';
 import { pairLoanEvents } from '@/lib/loans';
+import { ITEM_CHANGED } from '@/lib/conflictCopy.js';
 import { useLibraries } from '@/state/LibrariesContext.jsx';
 import { useToast } from '@/state/ToastContext.jsx';
 
@@ -103,7 +104,13 @@ const ItemHistory = () => {
       // Stays open: the reader already committed once, and dropping back to the single "Clear
       // the record" button would make them confirm twice for one failed attempt — the same
       // choice item detail's delete makes.
-      setClearError(err.message);
+      if (err.status === 409) {
+        // Still lent (or lent since the page loaded): re-read so the record shows who has it.
+        setClearError(ITEM_CHANGED);
+        await load().catch(() => {});
+      } else {
+        setClearError(err.message);
+      }
       setIsClearing(false);
     }
   };

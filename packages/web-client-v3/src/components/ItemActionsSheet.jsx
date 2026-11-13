@@ -4,6 +4,7 @@ import Sheet from '@/components/imprint/Sheet.jsx';
 import Field from '@/components/imprint/Field.jsx';
 import PlateButton from '@/components/imprint/PlateButton.jsx';
 import { eventsApi, itemsApi } from '@/api';
+import { ITEM_CHANGED } from '@/lib/conflictCopy.js';
 import { useToast } from '@/state/ToastContext.jsx';
 
 const NAME_MAX = 50;
@@ -28,7 +29,17 @@ const ItemActionsSheet = ({ item, libraryId, open, onClose, onChanged, onDeleted
       confirm(confirmation);
       onClose();
     } catch (err) {
-      setError(err.message);
+      if (err.status === 409) {
+        // Lend/return raced another change: re-read so the menu reflects the item's real state.
+        setError(ITEM_CHANGED);
+        try {
+          await onChanged?.();
+        } catch {
+          // Best effort; the conflict message already says what happened.
+        }
+      } else {
+        setError(err.message);
+      }
     } finally {
       setIsBusy(false);
     }

@@ -4,16 +4,20 @@ import Sheet from '@/components/imprint/Sheet.jsx';
 import Field from '@/components/imprint/Field.jsx';
 import PlateButton from '@/components/imprint/PlateButton.jsx';
 import { librariesApi } from '@/api';
+import { ALREADY_SHARED, NO_SUCH_READER, UNSHARE_FIRST } from '@/lib/conflictCopy.js';
 
 const LibraryActionsSheet = ({ library, open, onClose, onChanged, onDeleted }) => {
   const [mode, setMode] = useState('menu');
   const [email, setEmail] = useState('');
   const [error, setError] = useState(null);
+  // Share failures belong to the email the reader typed, so they sit on the field, not the sheet.
+  const [emailError, setEmailError] = useState(null);
   const [isBusy, setIsBusy] = useState(false);
   const navigate = useNavigate();
 
-  const run = async (action, after) => {
+  const run = async (action, after, describe = (err) => err.message) => {
     setError(null);
+    setEmailError(null);
     setIsBusy(true);
     try {
       await action();
@@ -21,7 +25,9 @@ const LibraryActionsSheet = ({ library, open, onClose, onChanged, onDeleted }) =
       await after?.();
       onClose();
     } catch (err) {
-      setError(err.message);
+      const message = describe(err);
+      if (mode === 'share' && message !== err.message) setEmailError(message);
+      else setError(message);
     } finally {
       setIsBusy(false);
     }
@@ -67,6 +73,7 @@ const LibraryActionsSheet = ({ library, open, onClose, onChanged, onDeleted }) =
             value={email}
             // The index updates asynchronously, so a just-shared library can take a moment
             // to appear in the recipient's search. Say so rather than let it look broken.
+            error={emailError}
             hint="They get read-only access. Search may take a moment to catch up."
             onChange={(event) => setEmail(event.target.value)}
           />
@@ -92,7 +99,13 @@ const LibraryActionsSheet = ({ library, open, onClose, onChanged, onDeleted }) =
             {email ? (
               <PlateButton
                 disabled={isBusy}
-                onClick={() => run(() => librariesApi.share(library.id, email), onChanged)}
+                onClick={() =>
+                  run(() => librariesApi.share(library.id, email), onChanged, (err) => {
+                    if (err.status === 404) return NO_SUCH_READER;
+                    if (err.status === 409) return ALREADY_SHARED;
+                    return err.message;
+                  })
+                }
               >
                 {isBusy ? 'Sharing' : 'Share'}
               </PlateButton>
@@ -120,7 +133,13 @@ const LibraryActionsSheet = ({ library, open, onClose, onChanged, onDeleted }) =
             <PlateButton
               variant="danger"
               disabled={isBusy}
-              onClick={() => run(() => librariesApi.remove(library.id), onDeleted ?? onChanged)}
+              onClick={() =>
+                run(
+                  () => librariesApi.remove(library.id),
+                  onDeleted ?? onChanged,
+                  (err) => (err.status === 409 ? UNSHARE_FIRST : err.message),
+                )
+              }
             >
               {isBusy ? 'Deleting' : 'Delete for good'}
             </PlateButton>
