@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"alexandria.isnan.eu/functions/internal/persistence"
-	"alexandria.isnan.eu/functions/internal/slices"
 	ddbconversions "github.com/aereal/go-dynamodb-attribute-conversions/v2"
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -101,6 +100,14 @@ func UpdateCollectionHandler(client *dynamodb.Client, evt *events.DynamoDBEventR
 				continue
 			}
 
+			// The collection's own row lives under the same GSI1 "item#" prefix and carries a
+			// CollectionId too, so the filter returns it alongside its items. It is not an item:
+			// building an item key from it targets a row that does not exist, which DynamoDB
+			// rejects and which would be reported as a failed propagation on every rename.
+			if record.EntityType == persistence.TypeCollection {
+				continue
+			}
+
 			// Compute new GSI1SK with the new collection name
 			newGSI1SK := persistence.MakeLibraryItemGSI1SK(record.Title, &collection_new.Name, record.Order)
 
@@ -125,19 +132,9 @@ func UpdateCollectionHandler(client *dynamodb.Client, evt *events.DynamoDBEventR
 		return
 	}
 
-	// Execute batch updates in chunks of 25
-	chunks := slices.ChunkBy(requests, 25)
-	for _, chunk := range chunks {
-		_, err := client.BatchExecuteStatement(context.TODO(), &dynamodb.BatchExecuteStatementInput{
-			Statements: chunk,
-		})
-		if err != nil {
-			log.Warn().Str("collectionId", collection_new.Id).Msgf("Failed to batch update items: %s", err.Error())
-			continue
-		}
-	}
-
-	log.Info().Str("collectionId", collection_new.Id).Msgf("Updated %d items with new collection name", len(requests))
+	logger := log.With().Str("collectionId", collection_new.Id).Logger()
+	applied := executeStatements(client, requests, logger)
+	logOutcome(logger, applied, len(requests), "new collection name")
 }
 
 // DeleteCollectionHandler handles REMOVE events for COLLECTION entities
@@ -201,8 +198,9 @@ func DeleteCollectionHandler(client *dynamodb.Client, evt *events.DynamoDBEventR
 
 			// Set CollectionId, CollectionName, Order to NULL.
 			// One SET per attribute, as the AWS PartiQL UPDATE documentation shows. The
-			// comma-separated form is undocumented and the emulator rejected it; since errors
-			// here are swallowed, a rejected statement would silently change nothing.
+			// comma-separated form is undocumented and the emulator rejected it. DynamoDB reports
+			// a rejected statement inside the batch response, not as a call error, which is why
+			// executeStatements reads and logs each response.
 			requests = append(requests, types.BatchStatementRequest{
 				Statement:  aws.String(fmt.Sprintf("UPDATE \"%s\" SET CollectionId=NULL SET CollectionName=NULL SET \"Order\"=NULL SET GSI1SK=? WHERE PK=? AND SK=?", tableName)),
 				Parameters: params,
@@ -215,17 +213,7 @@ func DeleteCollectionHandler(client *dynamodb.Client, evt *events.DynamoDBEventR
 		return
 	}
 
-	// Execute batch updates in chunks of 25
-	chunks := slices.ChunkBy(requests, 25)
-	for _, chunk := range chunks {
-		_, err := client.BatchExecuteStatement(context.TODO(), &dynamodb.BatchExecuteStatementInput{
-			Statements: chunk,
-		})
-		if err != nil {
-			log.Warn().Str("collectionId", collection.Id).Msgf("Failed to batch orphan items: %s", err.Error())
-			continue
-		}
-	}
-
-	log.Info().Str("collectionId", collection.Id).Msgf("Orphaned %d items from deleted collection", len(requests))
+	logger := log.With().Str("collectionId", collection.Id).Logger()
+	applied := executeStatements(client, requests, logger)
+	logOutcome(logger, applied, len(requests), "detached from the deleted collection")
 }

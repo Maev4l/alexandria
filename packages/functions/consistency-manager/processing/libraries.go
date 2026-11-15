@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"alexandria.isnan.eu/functions/internal/persistence"
-	"alexandria.isnan.eu/functions/internal/slices"
 	ddbconversions "github.com/aereal/go-dynamodb-attribute-conversions/v2"
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -81,15 +80,11 @@ func UpdateLibraryHandler(client *dynamodb.Client, evt *events.DynamoDBEventReco
 		}
 	}
 
-	chunks := slices.ChunkBy(requests, 25)
-
-	for _, c := range chunks {
-		_, err := client.BatchExecuteStatement(context.TODO(), &dynamodb.BatchExecuteStatementInput{
-			Statements: c,
-		})
-		if err != nil {
-			log.Warn().Str("libraryId", library_new.Id).Msgf("Failed to batch update library name for items: %s", err.Error())
-			continue
-		}
+	if len(requests) == 0 {
+		return
 	}
+
+	logger := log.With().Str("libraryId", library_new.Id).Logger()
+	applied := executeStatements(client, requests, logger)
+	logOutcome(logger, applied, len(requests), "new library name")
 }
