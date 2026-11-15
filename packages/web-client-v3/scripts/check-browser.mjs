@@ -117,6 +117,49 @@ const readTriad = () => {
   return { control: read(control), input: read(input), mark: read(mark) };
 };
 
+// Handed to page.evaluate by the 48x48 hit-area sweep: runs in the page. Measures inside the open dialog when there is one, else the document.
+const shortTargets = () =>
+  (async () => {
+    const SEL =
+      'a[href], button, [role="button"], input:not([type="hidden"]), select, textarea, summary';
+    const scope = document.querySelector('[role="dialog"]') ?? document;
+    const short = [];
+    for (const el of scope.querySelectorAll(SEL)) {
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      if (el.closest('[inert]')) continue;
+      if (el.getBoundingClientRect().width <= 1 || el.getBoundingClientRect().height <= 1) continue;
+      // Into the middle of the viewport, clear of the pinned header, so nothing above the
+      // region's top edge is mistaken for a stolen hit.
+      el.scrollIntoView({ block: 'center', inline: 'center' });
+      await new Promise((done) => requestAnimationFrame(() => done()));
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const owns = (x, y) => {
+        const t = document.elementFromPoint(x, y);
+        return !!t && (t === el || el.contains(t) || (t.tagName === 'LABEL' && t.control === el));
+      };
+      const name = `<${el.tagName.toLowerCase()}> "${(el.getAttribute('aria-label') || el.textContent.trim().replace(/\s+/g, ' ')).slice(0, 40)}"`;
+      if (!owns(cx, cy)) {
+        short.push(`${name} centre covered`);
+        continue;
+      }
+      let up = 0;
+      while (up < 80 && owns(cx, cy - up - 1)) up += 1;
+      let down = 0;
+      while (down < 80 && owns(cx, cy + down + 1)) down += 1;
+      let left = 0;
+      while (left < 200 && owns(cx - left - 1, cy)) left += 1;
+      let right = 0;
+      while (right < 200 && owns(cx + right + 1, cy)) right += 1;
+      const w = left + right + 1;
+      const h = up + down + 1;
+      if (w < 48 || h < 48) short.push(`${name} ${w}x${h}`);
+    }
+    return short;
+  })();
+
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 390, height: 844 });
@@ -3614,6 +3657,73 @@ try {
         `${url}: no unmarked scrolling element`,
         unmarked.join(' | '),
       );
+    }
+  }
+
+  // ---- Every tap target clears 48x48 as a HIT AREA, on every screen and in the sheets ----
+  // 48 is Android's Material minimum (48dp) and also clears Apple's 44pt, so it is the one figure
+  // that satisfies both platforms a PWA runs on. Until this sweep the floor was guarded control by
+  // control (the copy Mark, Full record, the library rows, the password input's BOX), so a control
+  // nobody named had no guard at all — and two shipped short: the password row's drawn rule was
+  // hit-testable and took 2px off the input and the reveal mark (46px, while every box read 48),
+  // and SignUp's "Sign in" was a bare 46x16 inline link.
+  //
+  // Measured the way the spot guard above measures: walked outward from the centre with
+  // `elementFromPoint`, never read off a box or a class, because an overlay steals hits without
+  // changing any box and a `::before` hit box adds them without changing it either. A `<label>`
+  // whose `control` is the element counts as the element: tapping it focuses the field.
+  //
+  // Excluded, and only these: elements not rendered (`display: none`, `visibility: hidden`),
+  // anything inside an `inert` subtree (behind an open sheet), and boxes of 1px or less, which
+  // are `sr-only` text that no finger can reach. A centre covered by something else is a failure,
+  // not a skip: it means the control's own middle is not tappable.
+  console.log('every tap target clears 48x48 as a hit area');
+  {
+    const ROUTES = [
+      '/libraries',
+      '/libraries/lib-fiction',
+      '/libraries/lib-fiction/items/item-lent',
+      '/libraries/lib-fiction/items/item-1984',
+      '/search?q=roman',
+      `/libraries/lib-fiction/add/book/results?isbn=${ISBN_MULTI_VOLUME}`,
+      `/libraries/lib-fiction/add/video/results?title=${encodeURIComponent(TITLE_FIVE_CANDIDATES)}`,
+      '/libraries/lib-fiction/unshare',
+      '/libraries/lib-fiction/items/item-1984/edit',
+      '/libraries/lib-fiction/items/new/book',
+      '/libraries/lib-fiction/items/new/video',
+      '/libraries/lib-fiction/items/item-lent/history',
+      '/libraries/lib-fiction/add/book',
+      '/libraries/lib-fiction/add/video',
+      '/libraries/new',
+      '/libraries/lib-fiction/collections/new',
+      '/login',
+      '/signup',
+      '/settings',
+      '/settings/account',
+      '/settings/about',
+    ];
+    // Sheets exist only once opened, so each is reached through the control that opens it.
+    const SHEETS = [
+      ['/libraries', 'button[aria-label^="Actions for"]'],
+      ['/libraries/lib-fiction', 'button[aria-label^="Actions for"]'],
+    ];
+    await page.setViewport({ width: 390, height: 844 });
+    for (const url of ROUTES) {
+      await page.goto(`${BASE}${url}`, { waitUntil: 'networkidle0' });
+      await page.waitForSelector('h1');
+      await new Promise((done) => setTimeout(done, 500));
+      const short = await page.evaluate(shortTargets);
+      record(short.length === 0, `${url}: every tap target clears 48x48`, short.join(' | '));
+    }
+    for (const [url, opener] of SHEETS) {
+      await page.goto(`${BASE}${url}`, { waitUntil: 'networkidle0' });
+      await page.waitForSelector(opener);
+      await page.click(opener);
+      // Wait on the dialog itself — only the destination has it — then let the 200ms rise end.
+      await page.waitForSelector('[role="dialog"]');
+      await new Promise((done) => setTimeout(done, 400));
+      const short = await page.evaluate(shortTargets);
+      record(short.length === 0, `${url} actions sheet: every tap target clears 48x48`, short.join(' | '));
     }
   }
 

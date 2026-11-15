@@ -754,9 +754,13 @@ the manual escape lives on `AddBook` and `AddVideo`, where the type is already k
 `PRODUCT.md` requires **reachability**, not a button in the sheet, and the escape must carry the collection
 through.
 
-**Touch.** Minimum 48px targets, measured as **hit area, not element box** — a `::before` expansion is the
-normal construction and the box understates the target by design. Primary actions in thumb reach. Long-press
-is always duplicated by a visible affordance.
+**Touch.** Minimum 48×48px targets — Android's 48dp minimum, which also clears iOS's 44pt — measured as
+**hit area, not element box**: a `::before` expansion is the normal construction and the box understates the
+target by design, while an overlay (a drawn rule, a pinned header) can steal hits without changing any box.
+`yarn check:browser` sweeps every link, button and field on 21 routes and inside the library and item
+actions sheets, walking each hit area out from its centre with `elementFromPoint`; a new control needs no
+guard of its own, only a route in that list. Primary actions in thumb reach. Long-press is always
+duplicated by a visible affordance.
 
 **The app answers touch the way an installed app does, not a page.** Set in `index.css` base: the root
 takes `overscroll-behavior: none`, so the viewport never rubber-bands and Chrome's page pull-to-refresh
