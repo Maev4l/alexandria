@@ -31,6 +31,8 @@ const okFetch = () =>
 beforeEach(okFetch);
 afterEach(() => vi.unstubAllGlobals());
 
+const Landed = () => <p>TYPE {String(useLocation().state?.type)}</p>;
+
 describe('ItemActionsSheet', () => {
   it('offers Lend on an item that is at home, and not Return', () => {
     renderSheet(atHome);
@@ -138,7 +140,6 @@ describe('ItemActionsSheet', () => {
   // call site handing over nothing at all. Asserted at the destination rather than by spying on
   // `navigate`, so it is the router's actual delivered state that is checked.
   it('hands the item type to the edit screen, so that screen never has to guess its own name', async () => {
-    const Landed = () => <p>TYPE {String(useLocation().state?.type)}</p>;
     render(
       <MemoryRouter initialEntries={['/']}>
         <ToastProvider>

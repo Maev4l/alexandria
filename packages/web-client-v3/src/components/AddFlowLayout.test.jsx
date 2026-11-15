@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __resetCameraStreamForTests, acquireCameraStream } from '@/lib/cameraStream.js';
+import { resetCameraStreamForTests, acquireCameraStream } from '@/lib/cameraStream.js';
 import AddFlowLayout from './AddFlowLayout.jsx';
 
 const makeStream = () => {
@@ -28,7 +28,7 @@ const setVisibility = (state) => {
 let originalMediaDevices;
 
 beforeEach(() => {
-  __resetCameraStreamForTests();
+  resetCameraStreamForTests();
   originalMediaDevices = navigator.mediaDevices;
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,

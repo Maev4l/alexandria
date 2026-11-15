@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserMultiFormatReader } from '@zxing/browser';
-import { __resetCameraStreamForTests } from '@/lib/cameraStream.js';
+import { resetCameraStreamForTests } from '@/lib/cameraStream.js';
 import BarcodeScanner from './BarcodeScanner.jsx';
 
 // LAYER 1 of the three the task brief names: the state machine — permission requested/denied,
@@ -46,7 +46,7 @@ describe('BarcodeScanner — the state machine', () => {
     vi.mocked(BrowserMultiFormatReader).mockClear();
     // The lease caches its stream in module scope, so it must be reset between specs or one
     // test's open camera answers the next test's acquire and the requesting state never appears.
-    __resetCameraStreamForTests();
+    resetCameraStreamForTests();
     originalMediaDevices = navigator.mediaDevices;
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,
@@ -274,7 +274,7 @@ describe('BarcodeScanner — narrating a lookup in flight', () => {
     vi.mocked(BrowserMultiFormatReader).mockClear();
     // The lease caches its stream in module scope, so it must be reset between specs or one
     // test's open camera answers the next test's acquire and the requesting state never appears.
-    __resetCameraStreamForTests();
+    resetCameraStreamForTests();
     originalMediaDevices = navigator.mediaDevices;
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,

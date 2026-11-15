@@ -549,13 +549,14 @@ describe('Search — the list survives a refinement', () => {
   });
 });
 
+const status = () => document.querySelector('[role="status"]');
+
 describe('Search — what a reader who cannot see it hears', () => {
   // At rest with eight results the surface announced nothing at all: the only live region was the
   // empty toast container, and "Searching" existed during load then left the DOM. So a non-sighted
   // reader heard "Searching" and then permanent silence, and could not tell eight results from
   // nothing matched — the block that exists specifically to prevent "I don't own it" was the one
   // thing never spoken.
-  const status = () => document.querySelector('[role="status"]');
 
   it('is present in every state, because a region that unmounts takes its announcement with it', async () => {
     renderSearch();

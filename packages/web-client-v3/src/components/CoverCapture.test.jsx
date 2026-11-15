@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __resetCameraStreamForTests } from '@/lib/cameraStream.js';
+import { resetCameraStreamForTests } from '@/lib/cameraStream.js';
 import CoverCapture from './CoverCapture.jsx';
 
 // LAYER 1 of the three the task brief names: the state machine — permission requested/denied,
@@ -82,7 +82,7 @@ describe('CoverCapture — the state machine', () => {
   let originalMediaDevices;
 
   beforeEach(() => {
-    __resetCameraStreamForTests();
+    resetCameraStreamForTests();
     // A 1920x1080 sensor is wider than the shipped 358×240 frame either way, so it crops but
     // never fails — the exact crop maths are the geometry suite's job, not this suite's.
     fakeVideo = { videoWidth: 1920, videoHeight: 1080, clientWidth: 358, clientHeight: 240 };
@@ -214,7 +214,7 @@ describe('CoverCapture — capture geometry (what object-cover displays, at sens
   const REAL_FRAME = { clientWidth: 358, clientHeight: 240 };
 
   beforeEach(() => {
-    __resetCameraStreamForTests();
+    resetCameraStreamForTests();
     mockCanvas();
     originalMediaDevices = navigator.mediaDevices;
     stubCamera(vi.fn(async () => makeStream()));
@@ -329,8 +329,8 @@ describe('CoverCapture — narrating a lookup in flight', () => {
   let originalMediaDevices;
 
   beforeEach(() => {
-    __resetCameraStreamForTests();
-    __resetCameraStreamForTests();
+    resetCameraStreamForTests();
+    resetCameraStreamForTests();
     // Dimensions unchecked by this describe block (it asserts caption text, never crop geometry)
     // — kept at the shipped 358×240 frame's shape anyway so nothing here implies a box the app
     // does not render.

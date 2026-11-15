@@ -36,7 +36,7 @@ describe('the add flow is nested under the filing-session provider', () => {
   it('wraps every add-flow route and nothing else', () => {
     const nested = layouts[0].props.children;
     const paths = (Array.isArray(nested) ? nested : [nested]).map((route) => route.props.path);
-    expect(paths.sort()).toEqual([...ADD_ROUTES].sort());
+    expect(paths.toSorted()).toEqual([...ADD_ROUTES].toSorted());
   });
 
   it('leaves those routes at the URLs they already had', () => {

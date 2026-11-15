@@ -63,6 +63,10 @@ describe('EditItem', () => {
   });
 });
 
+const header = () => within(document.querySelector('header'));
+
+const pending = () => new Promise(() => {});
+
 // The header used to print `Edit item` while the fetch was in flight and then swap it for
 // `Edit book`, which a reader sees as the app correcting itself a beat after they tapped Edit.
 //
@@ -70,9 +74,6 @@ describe('EditItem', () => {
 // let the fetch resolve would assert the final title, which was never in doubt — the defect lives
 // entirely in the frames before it, and a test that cannot see those frames cannot see the bug.
 describe('EditItem — the header names the screen without first guessing', () => {
-  const pending = () => new Promise(() => {});
-
-  const header = () => within(document.querySelector('header'));
 
   it('prints the type-specific name while the fetch is still in flight, when the opener supplied it', () => {
     vi.mocked(itemsApi.get).mockImplementation(pending);

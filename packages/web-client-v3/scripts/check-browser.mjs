@@ -80,6 +80,43 @@ const browser = await puppeteer.launch({
   args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
 });
 
+// Helpers for individual checks below. They live at module scope because they capture nothing
+// from the check that uses them.
+const rgbToHex = (rgb) => {
+  const [r, g, b] = rgb.match(/\d+/g).map(Number);
+  return `#${[r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+};
+
+const channelToHex = (c) => Math.max(0, Math.min(255, Math.round(c))).toString(16).padStart(2, '0');
+
+const diff = async (a, b) => {
+  const [x, y] = await Promise.all([sharp(a).raw().toBuffer(), sharp(b).raw().toBuffer()]);
+  let differing = 0;
+  for (let i = 0; i < Math.min(x.length, y.length); i += 1) if (x[i] !== y[i]) differing += 1;
+  return differing;
+};
+
+// Mirrors LedgerRow.jsx's own private `stamp` formatter exactly (not imported: it is an
+// unexported const inside a component file), so an expected ledger date can never hand-drift
+// from what the app actually renders. Both this script and the browser run on the same
+// machine, so `toLocaleDateString`'s default (system) timezone/locale resolution is shared —
+// the same assumption LedgerRow itself relies on.
+const stamp = (iso) =>
+  new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+
+// Handed to page.evaluate for the password-field focus check: its body runs in the page.
+const readTriad = () => {
+  const input = document.querySelector('input[type=password]');
+  const control = input.closest('.field-control');
+  const mark = control.querySelector('button');
+  // eslint-disable-next-line unicorn/consistent-function-scoping -- runs in the page: the browser receives only this callback's source, so a module-level helper would not exist there
+  const read = (el) => {
+    const s = getComputedStyle(el);
+    return { style: s.outlineStyle, width: parseFloat(s.outlineWidth), offset: s.outlineOffset };
+  };
+  return { control: read(control), input: read(input), mark: read(mark) };
+};
+
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 390, height: 844 });
@@ -138,6 +175,7 @@ try {
     const focus = await page.evaluate(() => {
       const input = document.querySelector('input[type=search]');
       const control = input.closest('form[role=search]');
+      // eslint-disable-next-line unicorn/consistent-function-scoping -- runs in the page: the browser receives only this callback's source, so a module-level helper would not exist there
       const read = (el) => {
         const s = getComputedStyle(el);
         return {
@@ -186,17 +224,6 @@ try {
     await page.goto(`${BASE}/login`, { waitUntil: 'networkidle0' });
     await page.waitForSelector('input[type=password]', { timeout: 10_000 });
 
-    const readTriad = () => {
-      const input = document.querySelector('input[type=password]');
-      const control = input.closest('.field-control');
-      const mark = control.querySelector('button');
-      const read = (el) => {
-        const s = getComputedStyle(el);
-        return { style: s.outlineStyle, width: parseFloat(s.outlineWidth), offset: s.outlineOffset };
-      };
-      return { control: read(control), input: read(input), mark: read(mark) };
-    };
-
     await page.focus('input[type=password]');
     const onInput = await page.evaluate(readTriad);
 
@@ -234,6 +261,7 @@ try {
     // other field's. The rule is now drawn as an absolutely positioned bar (§6: an edge rule
     // never displaces content), so both are 48px.
     const boxes = await page.evaluate(() => {
+      // eslint-disable-next-line unicorn/consistent-function-scoping -- runs in the page: the browser receives only this callback's source, so a module-level helper would not exist there
       const read = (sel) => {
         const input = document.querySelector(sel);
         const field = input.closest('.field-control') ?? input;
@@ -366,6 +394,7 @@ try {
     // element where it was — which is the platform keeping the aria-modal promise rather than
     // the app merely asserting it.
     const bg = await page.evaluate(() => {
+      // eslint-disable-next-line unicorn/consistent-function-scoping -- runs in the page: the browser receives only this callback's source, so a module-level helper would not exist there
       const attempt = (el) => {
         if (!el) return null;
         el.focus();
@@ -549,24 +578,24 @@ try {
       // call, so every request was counted twice and a correct single refresh reported as two —
       // a bug in the harness that looked exactly like a bug in the product.
       await touch.evaluate(() => {
-        window.__reqs = 0;
-        window.__cancels = 0;
+        window.probeRequests = 0;
+        window.probeCancels = 0;
         document
           .querySelector('[data-stream-scroller]')
           .addEventListener('pointercancel', () => {
-            window.__cancels += 1;
+            window.probeCancels += 1;
           });
         const inner = window.fetch;
         window.fetch = (...args) => {
-          if (String(args[0]).includes('/libraries')) window.__reqs += 1;
+          if (String(args[0]).includes('/libraries')) window.probeRequests += 1;
           return inner(...args);
         };
       });
 
       const pull = async (distance) => {
         await touch.evaluate(() => {
-          window.__reqs = 0;
-          window.__cancels = 0;
+          window.probeRequests = 0;
+          window.probeCancels = 0;
         });
         const x = 195;
         const y0 = 300;
@@ -583,7 +612,7 @@ try {
         await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await new Promise((r) => setTimeout(r, 500));
         return {
-          ...(await touch.evaluate(() => ({ reqs: window.__reqs, cancels: window.__cancels }))),
+          ...(await touch.evaluate(() => ({ reqs: window.probeRequests, cancels: window.probeCancels }))),
           armed,
         };
       };
@@ -828,16 +857,12 @@ try {
     record(caption !== null, 'the film capture screen renders its idle caption over a live feed', 'no caption found');
     if (caption) {
       console.log(`    feed ${caption.videoSize}, readyState 4; caption color ${caption.color} on ${caption.background}`);
-      const toHex = (rgb) => {
-        const [r, g, b] = rgb.match(/\d+/g).map(Number);
-        return `#${[r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
-      };
       // A transparent background is the DEFECT, not merely a low ratio: with nothing painted, the
       // ratio is whatever the camera is looking at, and contrastRatio has nothing to compute.
       const opaque = !/rgba\(0,\s*0,\s*0,\s*0\)/.test(caption.background);
       record(opaque, 'the caption paints its own ground rather than sitting on the feed', caption.background);
       if (opaque) {
-        const ratio = contrastRatio(toHex(caption.color), toHex(caption.background));
+        const ratio = contrastRatio(rgbToHex(caption.color), rgbToHex(caption.background));
         record(ratio >= 4.5, `the caption clears AA on its own ground (${ratio.toFixed(2)}:1)`, `${ratio.toFixed(2)}:1`);
       }
       record(
@@ -891,16 +916,16 @@ try {
       // Two counters, both installed before any app code runs so nothing can slip past them:
       // how many times the app asked the browser for a camera, and how many tracks it stopped.
       // The second is what makes "leaving released it" observable rather than assumed.
-      window.__cameraOpens = 0;
-      window.__trackStops = 0;
+      window.probeCameraOpens = 0;
+      window.probeTrackStops = 0;
       const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
       navigator.mediaDevices.getUserMedia = (...args) => {
-        window.__cameraOpens += 1;
+        window.probeCameraOpens += 1;
         return real(...args).then((stream) => {
           for (const track of stream.getTracks()) {
             const realStop = track.stop.bind(track);
             track.stop = () => {
-              window.__trackStops += 1;
+              window.probeTrackStops += 1;
               return realStop();
             };
           }
@@ -933,7 +958,7 @@ try {
       timeout: 15_000,
     });
 
-    const opensWithinSession = await page.evaluate(() => window.__cameraOpens);
+    const opensWithinSession = await page.evaluate(() => window.probeCameraOpens);
     record(
       opensWithinSession === 1,
       'two items filed, the camera opened once',
@@ -970,8 +995,8 @@ try {
     // cannot. Racing it made this assertion pass or fail on how many CDP round trips happened to
     // sit in between, which is the definition of a flaky check. Waiting on the stop counter
     // asserts the release as its own fact AND removes the race.
-    await page.waitForFunction(() => window.__trackStops >= 1, { timeout: 10_000 });
-    const stopsAfterLeaving = await page.evaluate(() => window.__trackStops);
+    await page.waitForFunction(() => window.probeTrackStops >= 1, { timeout: 10_000 });
+    const stopsAfterLeaving = await page.evaluate(() => window.probeTrackStops);
     record(stopsAfterLeaving >= 1, 'leaving the flow stops the camera track', `${stopsAfterLeaving} stops`);
 
     await page.goBack();
@@ -979,7 +1004,7 @@ try {
     await page.waitForFunction(() => document.querySelector('main video')?.readyState === 4, {
       timeout: 15_000,
     });
-    const opensAfterReentry = await page.evaluate(() => window.__cameraOpens);
+    const opensAfterReentry = await page.evaluate(() => window.probeCameraOpens);
     record(
       opensAfterReentry === 2,
       're-entering the flow opens the camera again, so the release was real and not a leak',
@@ -1153,13 +1178,6 @@ try {
         el.focus();
       }, label);
       return (await page.$('form[role=search]')).screenshot();
-    };
-
-    const diff = async (a, b) => {
-      const [x, y] = await Promise.all([sharp(a).raw().toBuffer(), sharp(b).raw().toBuffer()]);
-      let differing = 0;
-      for (let i = 0; i < Math.min(x.length, y.length); i += 1) if (x[i] !== y[i]) differing += 1;
-      return differing;
     };
 
     const onInput = await shootFocused('input');
@@ -1380,6 +1398,7 @@ try {
     await page.waitForSelector('main li button');
 
     const controls = await page.evaluate(() => {
+      // eslint-disable-next-line unicorn/consistent-function-scoping -- runs in the page: the browser receives only this callback's source, so a module-level helper would not exist there
       const read = (el) => {
         const style = getComputedStyle(el);
         return { bg: style.backgroundColor, color: style.color, label: el.textContent.trim() };
@@ -1568,6 +1587,7 @@ try {
   // the text where the rule intends.
   console.log('the sharing mark edge does not displace its own text');
   const marks = await page.evaluate(() => {
+    // eslint-disable-next-line unicorn/consistent-function-scoping -- runs in the page: the browser receives only this callback's source, so a module-level helper would not exist there
     const left = (selector) => {
       const el = document.querySelector(selector);
       return el ? el.getBoundingClientRect().left : null;
@@ -1661,6 +1681,7 @@ try {
     const widths = await page.evaluate(async () => {
       await document.fonts.ready;
       const loaded = document.fonts.check('76px Archivo');
+      // eslint-disable-next-line unicorn/consistent-function-scoping -- runs in the page: the browser receives only this callback's source, so a module-level helper would not exist there
       const measure = (glyph, stretch) => {
         const el = document.createElement('span');
         el.textContent = glyph;
@@ -1835,7 +1856,7 @@ try {
     for (const route of ['/libraries', '/libraries/lib-fiction', '/settings/account', '/settings/about']) {
       await page.goto(`${BASE}${route}`, { waitUntil: 'networkidle0' });
       await page.waitForSelector('main');
-      const offenders = await page.evaluate(() =>
+      const routeOffenders = await page.evaluate(() =>
         [...document.querySelectorAll('*')]
           .filter(
             (n) =>
@@ -1857,7 +1878,7 @@ try {
           })
           .filter((n) => n.letterSpacing !== n.expected),
       );
-      for (const o of offenders) {
+      for (const o of routeOffenders) {
         baselineViolations.push(`${route} "${o.text}": ${o.letterSpacing}, expected ${o.expected}`);
       }
     }
@@ -2188,8 +2209,10 @@ try {
   console.log('caps elements on the cover keep their weight, not just their case');
   {
     const weights = await page.evaluate(() => {
+      // eslint-disable-next-line unicorn/consistent-function-scoping -- runs in the page: the browser receives only this callback's source, so a module-level helper would not exist there
       const byText = (selector, text) =>
         [...document.querySelectorAll(selector)].find((el) => el.textContent.trim() === text);
+      // eslint-disable-next-line unicorn/consistent-function-scoping -- runs in the page: the browser receives only this callback's source, so a module-level helper would not exist there
       const weightOf = (el) => (el ? parseInt(getComputedStyle(el).fontWeight, 10) : null);
       return {
         heading: weightOf(byText('h2', 'The record')),
@@ -2328,10 +2351,10 @@ try {
 
     const facts = await page.evaluate(() => {
       const h1 = document.querySelector('main h1');
-      const heading = [...document.querySelectorAll('main h2')].find((el) =>
+      const recordHeading = [...document.querySelectorAll('main h2')].find((el) =>
         /the record/i.test(el.textContent),
       );
-      const ledger = heading?.nextElementSibling;
+      const ledger = recordHeading?.nextElementSibling;
       const firstRow = ledger?.firstElementChild;
       const rowSpans = firstRow ? [...firstRow.querySelectorAll('span')] : [];
       const nameEl = rowSpans.find((el) => el.textContent.trim() === 'Marie');
@@ -2422,10 +2445,10 @@ try {
   console.log('ledger row: an unresolved loan reads LENT <date> alone, distinguished on line 1');
   {
     const facts = await page.evaluate(() => {
-      const heading = [...document.querySelectorAll('main h2')].find((el) =>
+      const recordHeading = [...document.querySelectorAll('main h2')].find((el) =>
         /the record/i.test(el.textContent),
       );
-      const ledger = heading?.nextElementSibling;
+      const ledger = recordHeading?.nextElementSibling;
       // Marie (open) is row 0, Paul (closed) is row 1, Léa (unresolved) is row 2 — the pairing
       // order asserted already by loans.test.js and visible in the fixture's own comment.
       const leaRow = ledger?.children[2];
@@ -2633,9 +2656,8 @@ try {
     const groundMatch = groundRgb.match(/rgba?\(([^)]+)\)/);
     const [gr, gg, gb] = groundMatch[1].split(',').map((v) => parseFloat(v));
 
-    const toHex = (c) => Math.max(0, Math.min(255, Math.round(c))).toString(16).padStart(2, '0');
-    const frameHex = `#${toHex(frameAvg.r)}${toHex(frameAvg.g)}${toHex(frameAvg.b)}`;
-    const groundHex = `#${toHex(gr)}${toHex(gg)}${toHex(gb)}`;
+    const frameHex = `#${channelToHex(frameAvg.r)}${channelToHex(frameAvg.g)}${channelToHex(frameAvg.b)}`;
+    const groundHex = `#${channelToHex(gr)}${channelToHex(gg)}${channelToHex(gb)}`;
     const ratio = contrastRatio(frameHex, groundHex);
 
     console.log(
@@ -2844,13 +2866,6 @@ try {
   //    where it is actually expected — verified by hand for each entry below, not assumed.
   console.log('catalogue fields render in mono wherever their fixture VALUE appears (field-driven)');
   {
-    // Mirrors LedgerRow.jsx's own private `stamp` formatter exactly (not imported: it is an
-    // unexported const inside a component file), so an expected ledger date can never hand-drift
-    // from what the app actually renders. Both this script and the browser run on the same
-    // machine, so `toLocaleDateString`'s default (system) timezone/locale resolution is shared —
-    // the same assumption LedgerRow itself relies on.
-    const stamp = (iso) =>
-      new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
     const item1984 = fictionItems.find((item) => item.id === 'item-1984');
     const melville = fictionItems.find((item) => item.id === 'coll-melville');
@@ -3212,17 +3227,20 @@ try {
 
     const measured = await page.evaluate(
       async (items, ink, imprint) => {
+        // eslint-disable-next-line unicorn/consistent-function-scoping -- runs in the page: the browser receives only this callback's source, so a module-level helper would not exist there
         const hex = (value) => [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16));
+        // eslint-disable-next-line unicorn/consistent-function-scoping -- runs in the page: the browser receives only this callback's source, so a module-level helper would not exist there
         const near = (r, g, b, [tr, tg, tb], tolerance) =>
           Math.abs(r - tr) <= tolerance && Math.abs(g - tg) <= tolerance && Math.abs(b - tb) <= tolerance;
         const inkRgb = hex(ink);
         const imprintRgb = hex(imprint);
 
+        // eslint-disable-next-line unicorn/consistent-function-scoping -- runs in the page: the browser receives only this callback's source, so a module-level helper would not exist there
         const load = (url) =>
           new Promise((resolve) => {
             const img = new Image();
-            img.onload = () => resolve(img);
-            img.onerror = () => resolve(null);
+            img.addEventListener('load', () => resolve(img));
+            img.addEventListener('error', () => resolve(null));
             img.src = url;
           });
 

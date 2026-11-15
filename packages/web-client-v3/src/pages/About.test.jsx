@@ -37,19 +37,20 @@ describe('About', () => {
   });
 });
 
+const renderWithPWA = (pwa) =>
+  render(
+    <MemoryRouter>
+      <PWAContext.Provider value={{ needRefresh: false, applyUpdate: () => {}, ...pwa }}>
+        <About />
+      </PWAContext.Provider>
+    </MemoryRouter>,
+  );
+
 // Reported from the deployed app: the update prompt "missing", and no way to check. It was not
 // broken — there was no newer build to offer, and nothing said so. An automatic prompt with
 // nothing to announce and a dead one are indistinguishable from outside, which is what this
 // control answers.
 describe('About: checking for a new edition', () => {
-  const renderWithPWA = (pwa) =>
-    render(
-      <MemoryRouter>
-        <PWAContext.Provider value={{ needRefresh: false, applyUpdate: () => {}, ...pwa }}>
-          <About />
-        </PWAContext.Provider>
-      </MemoryRouter>,
-    );
 
   it('offers a check', () => {
     renderWithPWA({ checkForUpdate: vi.fn(), checkState: 'idle' });

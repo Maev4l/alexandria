@@ -69,7 +69,7 @@ export const releaseCameraStream = () => {
 
 // Test-only reset, so one spec's cached stream cannot answer the next one's `acquire`. Named for
 // what it is rather than dressed up as production API.
-export const __resetCameraStreamForTests = () => {
+export const resetCameraStreamForTests = () => {
   generation += 1;
   pending = null;
   cached = null;

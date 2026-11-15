@@ -82,16 +82,16 @@ func cleanSummary(text string) string {
 	// Remove problematic Unicode characters (zero-width spaces, control chars, etc.)
 	text = problematicCharsRe.ReplaceAllString(text, "")
 	// Normalize typographic characters to ASCII equivalents
-	text = strings.ReplaceAll(text, "\u00A0", " ")  // NBSP -> space
-	text = strings.ReplaceAll(text, "\u2013", "-")  // en-dash -> hyphen
-	text = strings.ReplaceAll(text, "\u2014", "-")  // em-dash -> hyphen
+	text = strings.ReplaceAll(text, "\u00A0", " ")   // NBSP -> space
+	text = strings.ReplaceAll(text, "\u2013", "-")   // en-dash -> hyphen
+	text = strings.ReplaceAll(text, "\u2014", "-")   // em-dash -> hyphen
 	text = strings.ReplaceAll(text, "\u2026", "...") // ellipsis -> three dots
-	text = strings.ReplaceAll(text, "\u2018", "'")  // left single quote
-	text = strings.ReplaceAll(text, "\u2019", "'")  // right single quote
-	text = strings.ReplaceAll(text, "\u201C", "\"") // left double quote
-	text = strings.ReplaceAll(text, "\u201D", "\"") // right double quote
-	text = strings.ReplaceAll(text, "\u00AB", "\"") // « -> "
-	text = strings.ReplaceAll(text, "\u00BB", "\"") // » -> "
+	text = strings.ReplaceAll(text, "\u2018", "'")   // left single quote
+	text = strings.ReplaceAll(text, "\u2019", "'")   // right single quote
+	text = strings.ReplaceAll(text, "\u201C", "\"")  // left double quote
+	text = strings.ReplaceAll(text, "\u201D", "\"")  // right double quote
+	text = strings.ReplaceAll(text, "\u00AB", "\"")  // « -> "
+	text = strings.ReplaceAll(text, "\u00BB", "\"")  // » -> "
 	// Normalize whitespace: collapse multiple spaces, remove leading spaces per line
 	text = multipleSpacesRe.ReplaceAllString(text, " ")
 	text = leadingSpacesRe.ReplaceAllString(text, "")

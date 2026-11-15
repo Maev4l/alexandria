@@ -7,10 +7,11 @@ export const daysBetween = (from, to) =>
 // duration, and whether it is still open are all derived here. "Overdue" is not a concept
 // this backend has, and nothing in the UI may imply it.
 export const pairLoanEvents = (events = [], now = new Date()) => {
-  const chronological = events
-    .filter((event) => event.date)
-    .slice()
-    .sort((a, b) => new Date(a.date) - new Date(b.date));
+  // `filter` already returns a new array, so sorting it in place leaves `events` untouched.
+  // In place rather than `toSorted`: not every browser Vite's default build target covers
+  // ships `toSorted`, and Vite does not polyfill it.
+  const chronological = events.filter((event) => event.date);
+  chronological.sort((a, b) => new Date(a.date) - new Date(b.date));
 
   const loans = [];
   let open = null;
@@ -51,5 +52,7 @@ export const pairLoanEvents = (events = [], now = new Date()) => {
     });
   }
 
-  return loans.reverse();
+  // Newest first. In place on this function's own array, for the same reason as the sort above.
+  loans.reverse();
+  return loans;
 };

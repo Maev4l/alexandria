@@ -350,7 +350,7 @@ try {
     const el = await glyphSpan(page, '#');
     const buffer = await el.screenshot();
     const { grid, width, height } = await readPixels(buffer);
-    const components = connectedComponentSizes(grid, width, height, 'imprint').sort((a, b) => b - a);
+    const components = connectedComponentSizes(grid, width, height, 'imprint').toSorted((a, b) => b - a);
     const total = components.reduce((a, b) => a + b, 0);
     const largestShare = total ? components[0] / total : 0;
     record(

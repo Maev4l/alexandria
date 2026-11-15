@@ -62,10 +62,10 @@ const flingToBottom = (stepPx) =>
     const scroller = document.querySelector('[data-stream-scroller]');
     // limit is not only a rendering knob: it also sets how many round trips a full library
     // costs, and this app's operating context is a bookshop on poor signal.
-    window.__pageReqs = 0;
+    window.probePageRequests = 0;
     const innerFetch = window.fetch;
     window.fetch = (...args) => {
-      if (String(args[0]).includes('/items?')) window.__pageReqs += 1;
+      if (String(args[0]).includes('/items?')) window.probePageRequests += 1;
       return innerFetch(...args);
     };
     const frames = [];
@@ -90,7 +90,7 @@ const flingToBottom = (stepPx) =>
           frames,
           rows: document.querySelectorAll('.row-skip').length,
           height: scroller.scrollHeight,
-          pageReqs: window.__pageReqs,
+          pageReqs: window.probePageRequests,
         });
         return;
       }
@@ -101,7 +101,7 @@ const flingToBottom = (stepPx) =>
 
 const summarise = (frames) => {
   // Drop the first few: the initial paint is not a scrolling frame.
-  const sample = frames.slice(5).sort((a, b) => a - b);
+  const sample = frames.slice(5).toSorted((a, b) => a - b);
   const at = (q) => sample[Math.floor(sample.length * q)];
   return {
     count: sample.length,
@@ -115,6 +115,16 @@ const summarise = (frames) => {
 const server = await startFixtureServer({ port: PORT, readyPath: ROUTE });
 const browser = await puppeteer.launch({ executablePath: resolveChrome(), headless: true });
 const failures = [];
+
+// Report, do not gate: whether containment earns its place is a judgement about the target
+// device, not a pass/fail.
+const verdict = (a, b, label) => {
+  const delta = ((b.max - a.max) / b.max) * 100;
+  console.log(
+    `\n  ${label}: containment changes the slowest frame by ${delta > 0 ? '-' : '+'}` +
+      `${Math.abs(delta).toFixed(0)}% (${a.max.toFixed(1)}ms vs ${b.max.toFixed(1)}ms without)`,
+  );
+};
 
 try {
   const page = await browser.newPage();
@@ -134,6 +144,7 @@ try {
     () =>
       new Promise((resolve) => {
         const scroller = document.querySelector('[data-stream-scroller]');
+        // eslint-disable-next-line unicorn/consistent-function-scoping -- runs in the page: the browser receives only this callback's source, so a module-level helper would not exist there
         const boardOf = () => document.querySelector('[data-board="huge-coll"]');
         const membersOf = () => boardOf()?.querySelectorAll('.row-skip').length ?? 0;
 
@@ -255,15 +266,6 @@ try {
         `${(MAX_OVER_BUDGET_SHARE * 100).toFixed(0)}% allowance (${fast.over} of ${fast.count})`,
     );
   }
-  // Report, do not gate: whether containment earns its place is a judgement about the target
-  // device, not a pass/fail.
-  const verdict = (a, b, label) => {
-    const delta = ((b.max - a.max) / b.max) * 100;
-    console.log(
-      `\n  ${label}: containment changes the slowest frame by ${delta > 0 ? '-' : '+'}` +
-        `${Math.abs(delta).toFixed(0)}% (${a.max.toFixed(1)}ms vs ${b.max.toFixed(1)}ms without)`,
-    );
-  };
   verdict(fast, fastNoSkip, 'unthrottled');
   verdict(slow, slowNoSkip, '4x throttled');
 

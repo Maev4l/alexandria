@@ -59,7 +59,7 @@ const resolveChrome = () => {
 };
 
 const summarise = (frames) => {
-  const sample = frames.slice(5).sort((a, b) => a - b);
+  const sample = frames.slice(5).toSorted((a, b) => a - b);
   const at = (q) => sample[Math.floor(sample.length * q)];
   return {
     count: sample.length,
@@ -75,7 +75,7 @@ const summarise = (frames) => {
 // appeared, so the gap between them is the commit rather than the network.
 const watchMount = (expected) =>
   new Promise((resolve) => {
-    window.__responseAt = null;
+    window.probeResponseAt = null;
     const innerFetch = window.fetch;
     window.fetch = (...args) => {
       const isSearch = String(args[0]).includes('/search');
@@ -83,7 +83,7 @@ const watchMount = (expected) =>
       // The moment the BODY is available, not the moment headers arrive: the app cannot begin
       // rendering until it has parsed JSON, so anything earlier would credit the commit with time
       // the network was still working.
-      return isSearch ? p.then((r) => r.clone().json().then(() => { window.__responseAt = performance.now(); return r; })) : p;
+      return isSearch ? p.then((r) => r.clone().json().then(() => { window.probeResponseAt = performance.now(); return r; })) : p;
     };
 
     const frames = [];
@@ -93,10 +93,10 @@ const watchMount = (expected) =>
       frames.push(now - last);
       last = now;
       const rows = document.querySelectorAll('main li').length;
-      if (window.__responseAt != null && rows >= expected) {
+      if (window.probeResponseAt != null && rows >= expected) {
         window.fetch = innerFetch;
         resolve({
-          mountMs: performance.now() - window.__responseAt,
+          mountMs: performance.now() - window.probeResponseAt,
           // The commit blocks the main thread, so it shows up as ONE long frame rather than as a
           // slow average. Reporting the mean here would hide exactly the thing being measured.
           longestFrame: Math.max(...frames.slice(-30)),
@@ -151,6 +151,11 @@ const server = await startFixtureServer({ port: PORT });
 const browser = await puppeteer.launch({ executablePath: resolveChrome(), headless: true });
 const failures = [];
 
+const mountLine = (label, m) =>
+  `  ${label.padEnd(18)}rows ${String(m.rows).padStart(4)}  response -> rows ${m.mountMs.toFixed(0)}ms  longest frame ${m.longestFrame.toFixed(1)}ms`;
+
+const delta = (a, b) => `${(((a.max - b.max) / b.max) * 100).toFixed(0)}%`;
+
 try {
   // ---- 1. The mount: one commit of 400 rows ----
   console.log(`\nmounting ${EXPECTED_ROWS} results in one commit, fresh load per condition`);
@@ -177,8 +182,6 @@ try {
 
   const mount1x = await mount(1);
   const mount4x = await mount(4);
-  const mountLine = (label, m) =>
-    `  ${label.padEnd(18)}rows ${String(m.rows).padStart(4)}  response -> rows ${m.mountMs.toFixed(0)}ms  longest frame ${m.longestFrame.toFixed(1)}ms`;
   console.log(mountLine('1x', mount1x));
   console.log(mountLine('4x throttled', mount4x));
 
@@ -222,7 +225,6 @@ try {
   console.log(line('4x throttled, with row-skip', slow));
   console.log(line('4x throttled, without', slowNoSkip));
 
-  const delta = (a, b) => `${(((a.max - b.max) / b.max) * 100).toFixed(0)}%`;
   console.log(`\n  unthrottled: containment changes the slowest frame by ${delta(fast, fastNoSkip)}`);
   console.log(`  4x throttled: containment changes the slowest frame by ${delta(slow, slowNoSkip)}`);
 

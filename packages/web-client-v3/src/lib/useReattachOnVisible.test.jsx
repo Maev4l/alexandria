@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __resetCameraStreamForTests } from '@/lib/cameraStream.js';
+import { resetCameraStreamForTests } from '@/lib/cameraStream.js';
 import { useReattachOnVisible } from './useReattachOnVisible.js';
 
 const makeStream = () => {
@@ -25,7 +25,7 @@ const setVisibility = (state) => {
 let originalMediaDevices;
 
 beforeEach(() => {
-  __resetCameraStreamForTests();
+  resetCameraStreamForTests();
   onFailure = vi.fn();
   originalMediaDevices = navigator.mediaDevices;
   Object.defineProperty(navigator, 'mediaDevices', {

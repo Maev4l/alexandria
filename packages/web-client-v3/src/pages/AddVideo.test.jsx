@@ -74,6 +74,11 @@ beforeEach(() => {
   vi.mocked(collectionsApi.get).mockReset().mockResolvedValue(null);
 });
 
+const PathProbe = () => {
+  const location = useLocation();
+  return <p>landed:{location.pathname}</p>;
+};
+
 describe('AddVideo', () => {
   // THE defect this task fixes (one-call-capture): a successful capture used to populate a
   // field and then need a SECOND, differently-labelled action ("Look it up") to actually reach
@@ -286,10 +291,6 @@ describe('AddVideo', () => {
   // here, deliberately not via the shared `renderPage` (its single-entry history stack cannot
   // represent a "reached via the loop" scenario at all).
   it('back always lands on the library, from both predecessors — a direct add, and the post-save loop', async () => {
-    const LocationProbe = () => {
-      const location = useLocation();
-      return <p>landed:{location.pathname}</p>;
-    };
 
     // Predecessor 1: entered straight from the library. The history stack holds exactly this one
     // entry, so `navigate(-1)` would have nowhere valid to go at all — a bare explicit
@@ -297,7 +298,7 @@ describe('AddVideo', () => {
     const { unmount } = render(
       <MemoryRouter initialEntries={['/libraries/lib-1/add/video']}>
         <Routes>
-          <Route path="/libraries/:libraryId" element={<LocationProbe />} />
+          <Route path="/libraries/:libraryId" element={<PathProbe />} />
           <Route path="/libraries/:libraryId/add/video" element={<AddVideo />} />
         </Routes>
       </MemoryRouter>,
@@ -320,9 +321,9 @@ describe('AddVideo', () => {
         initialIndex={3}
       >
         <Routes>
-          <Route path="/libraries/:libraryId" element={<LocationProbe />} />
+          <Route path="/libraries/:libraryId" element={<PathProbe />} />
           <Route path="/libraries/:libraryId/add/video" element={<AddVideo />} />
-          <Route path="/libraries/:libraryId/add/video/results" element={<LocationProbe />} />
+          <Route path="/libraries/:libraryId/add/video/results" element={<PathProbe />} />
         </Routes>
       </MemoryRouter>,
     );

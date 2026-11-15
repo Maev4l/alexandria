@@ -203,4 +203,3 @@ func detectMediaType(imageBase64 string) string {
 		return "image/jpeg"
 	}
 }
-

@@ -56,6 +56,8 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
+const Landed = () => <p>TYPE {String(useLocation().state?.type)}</p>;
+
 // The fixture item is `Le Grand Sommeil` (Raymond Chandler, ISBN 9782070404209, lentTo: 'Marie')
 // — comp 3 in docs/ui-design/ui-v3-mockup.html agrees. Not `Notre-Dame de Paris`, which is not a
 // fixture item at all.
@@ -66,7 +68,6 @@ afterEach(() => vi.unstubAllGlobals());
 // actually delivered rather than the arguments this page passed to `navigate`.
 describe('ItemDetail — what it hands to the edit screen', () => {
   it('carries the item type, so the edit screen never prints a name and then corrects it', async () => {
-    const Landed = () => <p>TYPE {String(useLocation().state?.type)}</p>;
     render(
       <MemoryRouter initialEntries={['/libraries/lib-fiction/items/item-1984']}>
         <LibrariesProvider>
@@ -385,6 +386,13 @@ describe('ItemDetail', () => {
   });
 });
 
+const reply = (status, body) => ({
+  ok: status < 400,
+  status,
+  headers: new Headers({ 'content-type': 'application/json' }),
+  json: async () => body,
+});
+
 // DEFECT 2: `Mark returned` used to open ItemActionsSheet — a menu of Edit/Lend/Delete — when
 // the label promised one specific action. A label is a promise: these tests hold the rebuilt
 // action set to it. `item-lent` (Le Grand Sommeil, lentTo: 'Marie') and `item-1984` (not lent)
@@ -405,12 +413,6 @@ describe('the primary action acts or asks for exactly what it needs — never a 
       'fetch',
       vi.fn(async (url, options = {}) => {
         const path = String(url);
-        const reply = (status, body) => ({
-          ok: status < 400,
-          status,
-          headers: new Headers({ 'content-type': 'application/json' }),
-          json: async () => body,
-        });
         if (path.endsWith('/libraries')) return reply(200, { libraries });
         if (options.method === 'POST' && path.includes('/events')) return reply(409, {});
         if (path.endsWith('/items/item-lent')) itemReads += 1;
@@ -646,6 +648,26 @@ describe('Delete shares the action row and confirms in place', () => {
   });
 });
 
+const failLibrariesFetch = () =>
+  vi.fn(async (url) => {
+    const path = String(url);
+    if (path.endsWith('/libraries')) {
+      return {
+        ok: false,
+        status: 500,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => ({ message: 'Could not load your libraries' }),
+      };
+    }
+    const result = handleMockRequest('GET', path);
+    return {
+      ok: result.status < 400,
+      status: result.status,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => result.body,
+    };
+  });
+
 // IMPORTANT 1: `canAct` returns false for three different situations — not mine, not loaded
 // yet, and the /libraries fetch failed — and only the third one used to render in total
 // silence. An owner who deep-links to their own item while /libraries is failing saw no Lend,
@@ -653,25 +675,6 @@ describe('Delete shares the action row and confirms in place', () => {
 // own item" — a plausible, wrong story with no error to report (prefer the defects that
 // cannot be reported).
 describe('when /libraries fails, read-only says why instead of staying silent', () => {
-  const failLibrariesFetch = () =>
-    vi.fn(async (url) => {
-      const path = String(url);
-      if (path.endsWith('/libraries')) {
-        return {
-          ok: false,
-          status: 500,
-          headers: new Headers({ 'content-type': 'application/json' }),
-          json: async () => ({ message: 'Could not load your libraries' }),
-        };
-      }
-      const result = handleMockRequest('GET', path);
-      return {
-        ok: result.status < 400,
-        status: result.status,
-        headers: new Headers({ 'content-type': 'application/json' }),
-        json: async () => result.body,
-      };
-    });
 
   it('explains the ambiguity and offers a control to retry, rather than rendering nothing', async () => {
     vi.stubGlobal('fetch', failLibrariesFetch());

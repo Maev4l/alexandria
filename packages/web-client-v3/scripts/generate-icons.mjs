@@ -73,12 +73,13 @@ const rasterise = async (sourceKey, size) =>
 const MIN_IMPRINT_SHARE = 0.02;
 const MIN_INK_SHARE = 0.2;
 
+const near = (r, g, b, target, tolerance) =>
+  Math.abs(r - target.r) <= tolerance &&
+  Math.abs(g - target.g) <= tolerance &&
+  Math.abs(b - target.b) <= tolerance;
+
 const inspect = async (buffer) => {
   const { data, info } = await sharp(buffer).raw().toBuffer({ resolveWithObject: true });
-  const near = (r, g, b, target, tolerance) =>
-    Math.abs(r - target.r) <= tolerance &&
-    Math.abs(g - target.g) <= tolerance &&
-    Math.abs(b - target.b) <= tolerance;
 
   let ink = 0;
   let imprint = 0;

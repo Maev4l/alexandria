@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  __resetCameraStreamForTests,
+  resetCameraStreamForTests,
   acquireCameraStream,
   releaseCameraStream,
 } from './cameraStream.js';
@@ -22,7 +22,7 @@ let getUserMedia;
 let originalMediaDevices;
 
 beforeEach(() => {
-  __resetCameraStreamForTests();
+  resetCameraStreamForTests();
   getUserMedia = vi.fn(async () => makeStream());
   originalMediaDevices = navigator.mediaDevices;
   Object.defineProperty(navigator, 'mediaDevices', {

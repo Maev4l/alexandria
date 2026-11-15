@@ -4,6 +4,20 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import Sheet from './Sheet.jsx';
 
+const ToggleHarness = () => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open
+      </button>
+      <Sheet open={open} title="Actions" onClose={() => setOpen(false)}>
+        <p>Body</p>
+      </Sheet>
+    </>
+  );
+};
+
 describe('Sheet', () => {
   it('renders nothing when closed', () => {
     render(
@@ -49,20 +63,7 @@ describe('Sheet', () => {
   });
 
   it('returns focus to whatever opened it', async () => {
-    const Harness = () => {
-      const [open, setOpen] = useState(false);
-      return (
-        <>
-          <button type="button" onClick={() => setOpen(true)}>
-            Open
-          </button>
-          <Sheet open={open} title="Actions" onClose={() => setOpen(false)}>
-            <p>Body</p>
-          </Sheet>
-        </>
-      );
-    };
-    render(<Harness />);
+    render(<ToggleHarness />);
     const opener = screen.getByRole('button', { name: 'Open' });
     await userEvent.click(opener);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -77,20 +78,7 @@ describe('Sheet', () => {
   // a fix that resets to '' unconditionally rather than restoring whatever was really there.
   it('locks body scroll while open, and restores exactly what was there before rather than assuming it was unset', async () => {
     document.body.style.overflow = 'scroll';
-    const Harness = () => {
-      const [open, setOpen] = useState(false);
-      return (
-        <>
-          <button type="button" onClick={() => setOpen(true)}>
-            Open
-          </button>
-          <Sheet open={open} title="Actions" onClose={() => setOpen(false)}>
-            <p>Body</p>
-          </Sheet>
-        </>
-      );
-    };
-    render(<Harness />);
+    render(<ToggleHarness />);
     await userEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(document.body.style.overflow).toBe('hidden');
     await userEvent.keyboard('{Escape}');
@@ -111,20 +99,7 @@ describe('Sheet', () => {
     region.style.overflowY = 'auto';
     document.body.append(region);
 
-    const Harness = () => {
-      const [open, setOpen] = useState(false);
-      return (
-        <>
-          <button type="button" onClick={() => setOpen(true)}>
-            Open
-          </button>
-          <Sheet open={open} title="Actions" onClose={() => setOpen(false)}>
-            <p>Body</p>
-          </Sheet>
-        </>
-      );
-    };
-    render(<Harness />);
+    render(<ToggleHarness />);
     await userEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(region.style.overflowY).toBe('hidden');
     await userEvent.keyboard('{Escape}');
@@ -203,23 +178,24 @@ describe('leaving a sheet', () => {
   });
 });
 
+const TrappedHarness = () => (
+  <>
+    <button type="button">outside before</button>
+    <Sheet open title="Fiction" onClose={vi.fn()}>
+      <button type="button">first</button>
+      <button type="button">last</button>
+    </Sheet>
+    <button type="button">outside after</button>
+  </>
+);
+
 describe('focus is trapped inside an open sheet', () => {
-  const Harness = () => (
-    <>
-      <button type="button">outside before</button>
-      <Sheet open title="Fiction" onClose={vi.fn()}>
-        <button type="button">first</button>
-        <button type="button">last</button>
-      </Sheet>
-      <button type="button">outside after</button>
-    </>
-  );
 
   // aria-modal="true" is a PROMISE to assistive tech that nothing outside the dialog is
   // reachable. Without a trap it is a lie: Tab walks straight out into the page behind, where a
   // screen reader has been told there is nothing, and the reader is silently stranded.
   it('does not let Tab walk out of the dialog', async () => {
-    render(<Harness />);
+    render(<TrappedHarness />);
     const dialog = screen.getByRole('dialog');
 
     // Tab through more than the dialog holds; focus must still be inside it.
@@ -234,7 +210,7 @@ describe('focus is trapped inside an open sheet', () => {
   // exactly what the first version of this did, invisibly, because jsdom reports offsetParent as
   // null for every element and the visibility filter emptied the list.
   it('cycles through the dialog\'s own controls rather than pinning focus', async () => {
-    render(<Harness />);
+    render(<TrappedHarness />);
     const dialog = screen.getByRole('dialog');
     const inside = within(dialog).getAllByRole('button');
     expect(inside.length).toBeGreaterThan(1);
@@ -251,7 +227,7 @@ describe('focus is trapped inside an open sheet', () => {
   });
 
   it('does not let Shift+Tab walk out backwards either', async () => {
-    render(<Harness />);
+    render(<TrappedHarness />);
     const dialog = screen.getByRole('dialog');
 
     for (let i = 0; i < 8; i += 1) {

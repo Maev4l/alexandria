@@ -70,6 +70,11 @@ beforeEach(() => {
   vi.mocked(collectionsApi.get).mockReset().mockResolvedValue(null);
 });
 
+const PathProbe = () => {
+  const location = useLocation();
+  return <p>landed:{location.pathname}</p>;
+};
+
 describe('AddBook', () => {
   it('always shows the manual entry escape, before anything goes wrong', () => {
     renderPage();
@@ -305,10 +310,6 @@ describe('AddBook', () => {
   // here, deliberately not via the shared `renderPage` (its single-entry history stack cannot
   // represent a "reached via the loop" scenario at all).
   it('back always lands on the library, from both predecessors — a direct add, and the post-save loop', async () => {
-    const LocationProbe = () => {
-      const location = useLocation();
-      return <p>landed:{location.pathname}</p>;
-    };
 
     // Predecessor 1: entered straight from the library. The history stack holds exactly this one
     // entry, so `navigate(-1)` would have nowhere valid to go at all — a bare explicit
@@ -316,7 +317,7 @@ describe('AddBook', () => {
     const { unmount } = render(
       <MemoryRouter initialEntries={['/libraries/lib-1/add/book']}>
         <Routes>
-          <Route path="/libraries/:libraryId" element={<LocationProbe />} />
+          <Route path="/libraries/:libraryId" element={<PathProbe />} />
           <Route path="/libraries/:libraryId/add/book" element={<AddBook />} />
         </Routes>
       </MemoryRouter>,
@@ -339,9 +340,9 @@ describe('AddBook', () => {
         initialIndex={3}
       >
         <Routes>
-          <Route path="/libraries/:libraryId" element={<LocationProbe />} />
+          <Route path="/libraries/:libraryId" element={<PathProbe />} />
           <Route path="/libraries/:libraryId/add/book" element={<AddBook />} />
-          <Route path="/libraries/:libraryId/add/book/results" element={<LocationProbe />} />
+          <Route path="/libraries/:libraryId/add/book/results" element={<PathProbe />} />
         </Routes>
       </MemoryRouter>,
     );

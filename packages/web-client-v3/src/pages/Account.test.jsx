@@ -79,11 +79,11 @@ describe('Account', () => {
   });
 
   it('copies the email and confirms with a toast', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const copyToClipboard = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: copyToClipboard } });
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: /copy your email address/i }));
-    expect(writeText).toHaveBeenCalledWith('jr@example.com');
+    expect(copyToClipboard).toHaveBeenCalledWith('jr@example.com');
     expect(await screen.findByText(/email address is copied/i)).toBeInTheDocument();
   });
 
@@ -161,16 +161,17 @@ describe('Account', () => {
   });
 });
 
+const noteFromSettings = () => {
+  // A plain path from cwd: `import.meta.url` is not a file URL under this runner.
+  const source = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/Settings.jsx'), 'utf8');
+  return /to="\/settings\/account"[^>]*note="([^"]+)"/.exec(source)?.[1];
+};
+
 // The Settings row's note describes THIS screen, and `be19ecc` removed the id from here without
 // touching that file — so no diff-driven review could see the description go stale. Asserted
 // against both, in one test, so they cannot drift apart again: the note is read out of
 // Settings.jsx's source and every noun in it has to be true of the destination.
 describe('the Settings row describes what Account actually shows', () => {
-  const noteFromSettings = () => {
-    // A plain path from cwd: `import.meta.url` is not a file URL under this runner.
-    const source = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/Settings.jsx'), 'utf8');
-    return /to="\/settings\/account"[^>]*note="([^"]+)"/.exec(source)?.[1];
-  };
 
   it('promises nothing the screen does not offer, on either branch', () => {
     const note = noteFromSettings();
