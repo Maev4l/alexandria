@@ -335,7 +335,9 @@ A screen whose content can exceed the viewport is a **fixed-height flex column**
 flex-col`, the header a non-shrinking item at the top, and exactly one **scroll region** below it —
 `min-h-0 flex-1 overflow-y-auto`, marked `data-scroll-region`. The header never moves; the content
 travels under it. `min-h-0` is load-bearing: without it the column grows past the viewport and the
-document scrolls instead.
+document scrolls instead. Because the document never scrolls, the root also refuses to over-scroll
+(`overscroll-behavior: none` on `html` and `body`): a drag on the header must not drag the whole
+sheet of paper. The region keeps its own edge bounce.
 
 **Every screen has this but `AddVideo`**, which is fixed-height for a different reason and is the
 only page with **no scroll region at all**: its viewfinder yields, shrinking so the manual escape

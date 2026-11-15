@@ -111,11 +111,24 @@
 }
 
 @layer base {
+  /* The document never scrolls — every screen scrolls its own `data-scroll-region` — but the
+     browser does not know that. Without `overscroll-behavior: none` on the root, iOS still
+     rubber-bands the whole viewport (header included) when a drag starts on non-scrolling chrome
+     or chains past a region's edge, and Chrome on Android fires its own pull-to-refresh on the
+     page. Either reads as "this is a web page". Regions keep their own `overscroll-contain` edge
+     bounce, which is what a native list does; the stream's pull-to-refresh is our own gesture.
+
+     `touch-action: manipulation` drops double-tap-to-zoom, which a native app never does on a
+     quick double tap, while KEEPING pinch-zoom — index.html deliberately leaves the viewport
+     scalable for small metadata in poor light. */
   html {
     -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+    touch-action: manipulation;
   }
 
   body {
+    overscroll-behavior: none;
     margin: 0;
     background: var(--paper);
     color: var(--ink);
@@ -124,6 +137,19 @@
     line-height: 1.4;
     /* The imprint has no soft edges; disable the platform's tap tint too. */
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Controls are not prose. A long press on a row link is the row-actions gesture (useLongPress),
+     but on iOS the same press also opens the link-preview callout and starts a text selection —
+     three responses to one gesture, two of them the browser's. Both properties inherit, so this
+     also covers cover images inside a row link (no "Save image" menu). Inputs and content text
+     (titles on item detail, emails) stay selectable because they are not links or buttons. */
+  a,
+  button,
+  [role='button'] {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   /* Print does not ease, and it does not bounce. */

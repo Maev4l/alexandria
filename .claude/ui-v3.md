@@ -758,6 +758,13 @@ through.
 normal construction and the box understates the target by design. Primary actions in thumb reach. Long-press
 is always duplicated by a visible affordance.
 
+**The app answers touch the way an installed app does, not a page.** Set in `index.css` base: the root
+takes `overscroll-behavior: none`, so the viewport never rubber-bands and Chrome's page pull-to-refresh
+never fires — only scroll regions bounce, and only the stream refreshes, by its own gesture.
+`touch-action: manipulation` drops double-tap zoom and keeps pinch-zoom. Links and buttons take
+`user-select: none` and `-webkit-touch-callout: none`, so a long press on a row opens the actions sheet
+and nothing else; inputs and content text stay selectable.
+
 **Structure is part of being built, not a later pass.** Every authenticated screen ships with `<main>` and
 an `<h1>` naming it, visually hidden where the header carries the name. Adding them while a screen is being
 written is free; retrofitting across twenty screens is a chore that grows with every screen built in the
