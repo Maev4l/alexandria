@@ -724,6 +724,17 @@ nothing whose height changes.
   `pt-[max(1rem,env(safe-area-inset-top))]`, with `viewport-fit=cover` in the viewport meta. **The
   rule attaches when the layout makes a control bottom-anchored, not when someone edits that
   control's line** — a reviewer reading only changed lines cannot see it.
+- **The black band above the header is deliberate: it is how the app handles the iPhone notch.**
+  `apple-mobile-web-app-status-bar-style` is `black` and `theme-color` is `--ink` (`#0B0B0B`), so iOS
+  draws an opaque black status bar and starts the page below it; the notch and the clock sit on ink,
+  never over the paper header. Do not "fix" it to match the paper header: `black-translucent` would
+  run the header under the notch with iOS's forced white status-bar text unreadable on paper, and
+  `default` would put a white bar against an off-white header. On the item-detail cover the band
+  meets an ink header and simply continues it.
+- **Pinch-zoom stays; double-tap zoom does not.** The viewport is never locked (no `maximum-scale`,
+  no `user-scalable=no`) because small metadata is read in poor light. `touch-action: manipulation` on
+  the root drops only the double-tap zoom, and the 16px input rule (§3) is what stops iOS zooming on
+  focus.
 - Camera capture always has a non-camera path (manual ISBN, manual title search).
 - **No orientation lock.** WCAG 2.1 SC 1.3.4 (AA) requires content not to restrict itself to a single
   orientation unless that orientation is essential; a catalogue is not, and the readers the criterion
@@ -741,6 +752,13 @@ nothing whose height changes.
 - **Native control chrome this world has no vocabulary for.** A `<textarea>` resize grabber is a
   rounded diagonal handle in a system with no radii and no diagonals; suppress it and let `rows` govern
   height. Same for the number spinner and the WebKit search clear button.
+
+  **The same goes for the platform's touch chrome.** The grey tap tint is a soft-edged wash
+  (`-webkit-tap-highlight-color: transparent` on `body`); the iOS link-preview callout and the text
+  selection a long press starts on a link or button are a second and third response to a gesture
+  that already opens Row Actions (`-webkit-touch-callout: none` and `user-select: none` on `a`,
+  `button`, `[role='button']`). Inputs and content text stay selectable. Neither is replaced yet by
+  a pressed state of the system's own: **a tap currently has no visible acknowledgement.**
 
   **One exception is permanent: the open state of a `<select>`.** The closed state is fully authored;
   the opened list is drawn by the OS, and on iOS that means rounded corners and a shadow. **This must
