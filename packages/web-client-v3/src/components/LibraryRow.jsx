@@ -10,7 +10,8 @@ const LibraryRow = ({ library, onActions }) => {
   const longPress = useLongPress(onActions ? () => onActions(library) : undefined);
 
   return (
-    <div className="relative border-b-2 border-ink">
+    // `data-press-row`: the whole row shows the press when its link is down (index.css).
+    <div data-press-row="" className="relative border-b-2 border-ink">
       {/* Absolutely positioned, never a border: a border would add to the box and push this
           row 4px right of its unmarked neighbours all the way down the stream. */}
       {(sharedOutCount > 0 || isSharedWithMe) && (

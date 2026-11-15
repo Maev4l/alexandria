@@ -118,7 +118,13 @@ const LibraryBrowse = () => {
         </p>
       )}
 
-      <PullToRefresh onRefresh={refresh} className="min-h-0 flex-1" ref={scroller}>
+      {/* Bottom safe-area padding: the stream ends in its region with no bar below it, so
+          without it the last row sits under the home indicator on an installed PWA. */}
+      <PullToRefresh
+        onRefresh={refresh}
+        className="min-h-0 flex-1 pb-[env(safe-area-inset-bottom)]"
+        ref={scroller}
+      >
         <main>
           <h1 className="sr-only">{library?.name ?? 'Library'}</h1>
 

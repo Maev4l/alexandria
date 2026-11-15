@@ -54,6 +54,8 @@ const LendSheet = ({ item, libraryId, open, onClose, onLent }) => {
       )}
       <Field
         label="Who has it"
+        // A borrower is a person's name: capitalise each word as the phone types it.
+        autoCapitalize="words"
         maxLength={NAME_MAX}
         value={borrower}
         onChange={(event) => setBorrower(event.target.value)}

@@ -356,8 +356,9 @@ Three consequences:
 - **The region's bottom edge is the viewport's**, so a bottom-anchored control has no over-scroll to
   save it. A screen ending in its region carries `pb-[max(…,env(safe-area-inset-bottom))]` on the
   region; one ending in a bar below the region (`Libraries`, `UnshareLibrary`) puts `pad-bottom-safe`
-  on the bar instead. **`LibraryBrowse` has neither** — the last row of a long stream sits under the
-  home indicator on an installed PWA. Open, recorded, nobody's ask.
+  on the bar instead. **`LibraryBrowse` takes a bare `pb-[env(safe-area-inset-bottom)]`** on its
+  pull-to-refresh region, no `max(…)` floor, because its last row carries its own padding;
+  without it the last row sat under the home indicator.
 - **An absolutely-positioned descendant escapes the region unless something anchors it.** `sr-only`
   is `position: absolute`, so with no positioned ancestor its containing block is the initial one and
   it is not clipped — `PlateButton`'s disabled `reason` landed below the viewport, lengthened
@@ -610,6 +611,7 @@ dismissible by accident, and must be worth the space for the whole time it holds
 |---|---|
 | Default | ink on paper, 2px frame |
 | Active / selected | `--imprint` plate or fill; never a colour wash over content |
+| Pressed | **The surface's own ink at 10% over its ground** — `color-mix(in srgb, currentColor 10%, transparent)` on every `a`, enabled `button` and `[role='button']`, from one base rule in `index.css`. It is not a selected state, which is why it may wash: it lasts only while the finger is down, and it is the one derived colour, because `currentColor` makes it read on every ground (paper, `--paper-deep` sheets, the cover, the inverted header, an imprint field) without naming one. **A row presses whole**: `ItemRow` and `LibraryRow` carry `data-press-row` and tint themselves while their link is down, the link giving up its own tint. **A control painting its own ground with a utility states its own press**, because the utility outranks the base rule: the primary Plate Button takes an **ink rule** around the yellow (rule weight is state; a darker yellow would be a second yellow), secondary and danger take `active:bg-current/10`. Never on a disabled control. **iOS shows `:active` only under a touch listener**, so `main.jsx` adds one passive no-op `touchstart` on the document — React's root listeners miss sheets portalled to `<body>`. |
 | On loan | The Overprint Stamp, in three places, with a 4px `--out` left edge rule in one. On an item row: `OUT` alone beside that edge. In the Detail Marks column: borrower and day count, no edge, since there is no row for an edge to run down. On the boxed ledger card: a **bare** stamp, since the row's two lines already say who and how long. |
 | Shared out | Shared Ribbon, `SHARED · N`. **Library rows and the Detail Marks column; never on a row in an item stream.** |
 | Shared with me | Shared Ribbon, `FROM <owner>`. The same two places. The restriction is against repetition **in a stream**: inside a library provenance is declared once in the header; on item detail once beside the cover. On the cover the green moves to the edge and the caps take `--cover-body`. |
@@ -690,6 +692,7 @@ Print does not ease. Motion is **the press**: short, mechanical, un-sprung.
 | State swap | 80ms, linear |
 | Sheet | 200ms rise from the bottom edge |
 | Stamp appearing | No animation. It is printed. |
+| Press | None. On under the finger, off when it lifts or the gesture becomes a scroll. |
 
 No springs, no parallax, no hover flourishes. Under `prefers-reduced-motion` every transition becomes
 an instant swap. This austerity is also cheap, which suits a PWA on a phone.
@@ -723,7 +726,9 @@ nothing whose height changes.
 - Safe-area padding on the header and any bottom-anchored action:
   `pt-[max(1rem,env(safe-area-inset-top))]`, with `viewport-fit=cover` in the viewport meta. **The
   rule attaches when the layout makes a control bottom-anchored, not when someone edits that
-  control's line** — a reviewer reading only changed lines cannot see it.
+  control's line** — a reviewer reading only changed lines cannot see it. **The sides are inset once,
+  on `body`** (`env(safe-area-inset-left/right)`): rotated, an iPhone's notch moves to a side, and
+  both insets are 0 in portrait.
 - **The black band above the header is deliberate: it is how the app handles the iPhone notch.**
   `apple-mobile-web-app-status-bar-style` is `black` and `theme-color` is `--ink` (`#0B0B0B`), so iOS
   draws an opaque black status bar and starts the page below it; the notch and the clock sit on ink,
@@ -757,8 +762,8 @@ nothing whose height changes.
   (`-webkit-tap-highlight-color: transparent` on `body`); the iOS link-preview callout and the text
   selection a long press starts on a link or button are a second and third response to a gesture
   that already opens Row Actions (`-webkit-touch-callout: none` and `user-select: none` on `a`,
-  `button`, `[role='button']`). Inputs and content text stay selectable. Neither is replaced yet by
-  a pressed state of the system's own: **a tap currently has no visible acknowledgement.**
+  `button`, `[role='button']`). Inputs and content text stay selectable. What replaces the tap tint
+  is the system's own **press** (§6).
 
   **One exception is permanent: the open state of a `<select>`.** The closed state is fully authored;
   the opened list is drawn by the OS, and on iOS that means rounded corners and a shadow. **This must

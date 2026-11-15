@@ -130,6 +130,11 @@
   body {
     overscroll-behavior: none;
     margin: 0;
+    /* Rotated, an iPhone's notch and rounded corners move to the SIDES, and viewport-fit=cover
+       lets the page run under them. The header and bottom bars only pad top and bottom, so the
+       sides are inset once, here, for every screen. Both insets are 0 in portrait. */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
     background: var(--paper);
     color: var(--ink);
     font-family: var(--font-sans);
@@ -150,6 +155,37 @@
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
+  }
+
+  /* THE PRESS — a tap is acknowledged the instant the finger lands, before any navigation or
+     request answers. Without it a tap on a slow network looks missed and gets repeated, which is
+     the single most "web page" thing a phone app can do.
+
+     The press is the surface's own ink at 10% laid over its ground: `currentColor`, so one rule
+     reads on every ground without knowing it — darker paper under ink, a lifted black on the
+     cover and the inverted header, a deeper yellow on an imprint plate. It means "your finger is
+     here" and nothing else; it is not the active state, which stays an `--imprint` plate.
+
+     Instant on and off, no transition: it must land under the finger, and an eased press is a
+     soft edge. Plain selectors, not `:where()`: Tailwind's preflight sets `button {
+     background-color: transparent }` in this same layer, and a zero-specificity rule would lose
+     to it. Still in `base`, so a control painting its own ground with a utility (`bg-imprint`,
+     `bg-transparent`) keeps it and takes an explicit `active:` variant instead (PlateButton). */
+  a:active,
+  button:enabled:active,
+  [role='button']:active {
+    background-color: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  /* A row is pressed as a whole, not as the link box inset by its padding: ItemRow and
+     LibraryRow carry `data-press-row` and tint themselves when their link is down, and the link
+     gives up its own tint so the two do not stack into a darker inner rectangle. */
+  [data-press-row]:has(a:active) {
+    background-color: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  [data-press-row] a:active {
+    background-color: transparent;
   }
 
   /* Print does not ease, and it does not bounce. */

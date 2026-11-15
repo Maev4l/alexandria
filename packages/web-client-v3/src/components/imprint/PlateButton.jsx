@@ -5,9 +5,15 @@ import { cn } from '@/lib/cn';
 // Never three fills competing.
 //
 // `on-imprint` flips the focus ring to ink: a yellow ring on a yellow plate is invisible.
+//
+// THE PRESS, per variant. Each paints its own ground with a utility, which outranks the base
+// press rule in index.css, so each states its own. The primary takes an ink rule around the
+// yellow plate — rule weight is how this system expresses state, and a darker yellow would be a
+// second yellow. The outlined variants take the base rule's 10% `currentColor` wash. `enabled:`
+// so a disabled button never pretends to respond.
 const VARIANTS = {
-  primary: 'on-imprint bg-imprint text-ink border-2 border-imprint',
-  secondary: 'bg-transparent text-current border-2 border-current',
+  primary: 'on-imprint bg-imprint text-ink border-2 border-imprint enabled:active:border-ink',
+  secondary: 'bg-transparent text-current border-2 border-current enabled:active:bg-current/10',
   // Red on the RULE, caps in the surface's own ink — the same resolution the Overprint Stamp
   // uses. --out is 4.11:1 on paper, sound for a 2px edge and short of AA for 12px text, so a red
   // label here would be the least legible text in the app on the one control where a misread
@@ -20,7 +26,7 @@ const VARIANTS = {
   // straight onto item detail's black cover instead of inside a paper-grounded sheet; every
   // earlier use happened to sit inside a Sheet, where ambient ink and a hardcoded ink read
   // identically and the bug had nowhere to show itself.
-  danger: 'bg-transparent text-current border-2 border-out',
+  danger: 'bg-transparent text-current border-2 border-out enabled:active:bg-current/10',
 };
 
 // A disabled primary is drawn as the ruled outline, never as a faded plate. Half-strength

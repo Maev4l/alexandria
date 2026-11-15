@@ -763,7 +763,10 @@ takes `overscroll-behavior: none`, so the viewport never rubber-bands and Chrome
 never fires — only scroll regions bounce, and only the stream refreshes, by its own gesture.
 `touch-action: manipulation` drops double-tap zoom and keeps pinch-zoom. Links and buttons take
 `user-select: none` and `-webkit-touch-callout: none`, so a long press on a row opens the actions sheet
-and nothing else; inputs and content text stay selectable.
+and nothing else; inputs and content text stay selectable. Every tappable element shows **the press** the instant the finger lands
+(DESIGN.md §6 *Pressed*), so a tap on a slow network never looks missed. Keyboards match the value:
+whole-number fields add `inputMode="numeric"` (`type="number"` alone opens iOS's full keyboard), a
+borrower's name takes `autoCapitalize="words"`, and ISBN stays `type="text"` for the ISBN-10 `X`.
 
 **Structure is part of being built, not a later pass.** Every authenticated screen ships with `<main>` and
 an `<h1>` naming it, visually hidden where the header carries the name. Adding them while a screen is being

@@ -109,6 +109,8 @@ const ItemActionsSheet = ({ item, libraryId, open, onClose, onChanged, onDeleted
         <>
           <Field
             label="Who has it"
+            // A borrower is a person's name: capitalise each word as the phone types it.
+            autoCapitalize="words"
             maxLength={NAME_MAX}
             value={borrower}
             onChange={(event) => setBorrower(event.target.value)}

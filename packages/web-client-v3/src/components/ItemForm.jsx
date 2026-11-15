@@ -244,6 +244,7 @@ const ItemForm = ({ type, initial, collections, onSubmit, submitLabel }) => {
           <Field
             label="Release year"
             type="number"
+            inputMode="numeric"
             value={values.releaseYear}
             error={errors.releaseYear}
             onChange={set('releaseYear')}
@@ -251,11 +252,14 @@ const ItemForm = ({ type, initial, collections, onSubmit, submitLabel }) => {
           <Field
             label="Duration (minutes)"
             type="number"
+            inputMode="numeric"
             value={values.duration}
             error={errors.duration}
             onChange={set('duration')}
           />
-          <Field label="TMDB ID" value={values.tmdbId} onChange={set('tmdbId')} />
+          {/* TMDB ids are digits only, so the digit pad; the number fields above take it too,
+              because `type="number"` alone opens iOS's full keyboard. */}
+          <Field label="TMDB ID" inputMode="numeric" value={values.tmdbId} onChange={set('tmdbId')} />
         </>
       )}
 
@@ -274,6 +278,7 @@ const ItemForm = ({ type, initial, collections, onSubmit, submitLabel }) => {
         <Field
           label="Order in the collection"
           type="number"
+          inputMode="numeric"
           min={1}
           max={1000}
           value={values.order}

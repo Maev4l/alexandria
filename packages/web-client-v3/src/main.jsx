@@ -5,6 +5,12 @@ import { config } from './config.js';
 import App from './App.jsx';
 import './index.css';
 
+// iOS Safari applies `:active` on touch only to elements with a touch listener on themselves or
+// an ancestor; without one, the press state in index.css never shows on an iPhone. React's own
+// root listeners do not cover sheets portalled to <body>, so one passive no-op on the document
+// covers everything. Passive, so it can never delay scrolling.
+document.addEventListener('touchstart', () => {}, { passive: true });
+
 const root = createRoot(document.getElementById('root'));
 
 // Empty Cognito identifiers do not fail at startup — Amplify.configure() accepts them and

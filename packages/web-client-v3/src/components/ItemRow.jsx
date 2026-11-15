@@ -18,7 +18,8 @@ const ItemRow = ({ item, libraryId, onActions, marks, className }) => {
   return (
     // row-skip is applied HERE and nowhere above: containment on an ancestor of a sticky
     // index letter kills position: sticky, and the letters are load-bearing wayfinding.
-    <div className={cn('row-skip relative border-b border-ink', className)}>
+    // `data-press-row`: the whole row shows the press when its link is down (index.css).
+    <div data-press-row="" className={cn('row-skip relative border-b border-ink', className)}>
       {/* Pseudo-element, not a border: a border would add to the box and push a lent row 4px
           out of alignment with its neighbours all the way down the stream. */}
       {item.lentTo && <span data-edge="out" className="absolute inset-y-0 left-0 w-1 bg-out" />}
