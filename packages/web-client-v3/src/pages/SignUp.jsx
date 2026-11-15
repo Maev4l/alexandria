@@ -98,7 +98,14 @@ const SignUp = () => {
 
         <p className="mt-8 text-sm">
           Already have one?{' '}
-          <Link to="/login" className="font-bold underline">
+          {/* The mirror of Login's "Create one": the whole actionable payload of the line, so a
+              control, and it takes the same `::before` hit box. The bare link measured 46x16 as
+              a hit area. -inset-y-4 brings the ~20px line to ~52px and still leaves 16px clear of
+              the Create account button `mt-8` above; -inset-x-1 takes the 46px word past 48. */}
+          <Link
+            to="/login"
+            className="relative font-bold underline before:absolute before:-inset-x-1 before:-inset-y-4 before:content-['']"
+          >
             Sign in
           </Link>
         </p>

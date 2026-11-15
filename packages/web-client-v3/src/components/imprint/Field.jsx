@@ -75,8 +75,12 @@ const Field = ({ label, error, hint, liveHint = false, counter, className, as = 
             // The input keeps its full 48px: shrinking it to fit a bordered 48px row was the
             // other way to even this up, and it would have taken the tappable field to 46px,
             // under §4's 48px minimum, to save a border.
+            //
+            // `pointer-events-none` on the bar: it overlays the bottom 2px of both the input and
+            // the reveal mark, and as a hit-testable box it took those 2px from each — the input
+            // and the mark measured 46px as HIT AREAS while their boxes said 48. Paint only.
             'field-control relative flex items-center',
-            'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:content-[""]',
+            'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:content-[""]',
             error ? 'after:bg-out' : 'after:bg-ink',
           )}
         >
