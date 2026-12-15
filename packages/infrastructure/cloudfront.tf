@@ -157,21 +157,35 @@ resource "aws_cloudfront_response_headers_policy" "webclient_no_cache" {
 }
 
 # Vite content-hashed build assets (/assets/*) never change in place - the filename changes
-# when the content changes - so they are safe to cache forever.
-resource "aws_cloudfront_response_headers_policy" "webclient_immutable" {
-  name = "alexandria-webclient-immutable"
-
-  custom_headers_config {
-    items {
-      header   = "Cache-Control"
-      value    = "public, max-age=31536000, immutable"
-      override = true
+# when the content changes - so a SUCCESSFUL response is safe to cache forever.
+#
+# A function, not a response headers policy: a policy's custom headers go on every response,
+# errors included. Mid-deploy, the new index.html can reach a browser before its hashed bundle
+# is uploaded; S3 then answers 403 (the bucket grants GetObject only, so a missing object is
+# AccessDenied), and with a year-long immutable header that error stays pinned in the browser
+# under a URL that never changes - the app stays broken for that reader until they clear site
+# data. Only 2xx gets the header; an error keeps whatever S3 sent and is retried next time.
+resource "aws_cloudfront_function" "immutable_assets" {
+  name    = "alexandria-immutable-assets"
+  runtime = "cloudfront-js-2.0"
+  publish = true
+  code    = <<-EOF
+    function handler(event) {
+      var response = event.response;
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        response.headers['cache-control'] = { value: 'public, max-age=31536000, immutable' };
+      }
+      return response;
     }
-  }
+  EOF
 }
 
 resource "aws_cloudfront_distribution" "main" {
-  enabled             = true
+  enabled = true
+  # route53.tf publishes an AAAA alias for alexandria.isnan.eu. With IPv6 off, CloudFront returns
+  # no IPv6 address for it, so the record resolved to nothing and IPv6-only clients could not
+  # reach the site.
+  is_ipv6_enabled     = true
   default_root_object = "index.html"
   aliases             = ["alexandria.isnan.eu"]
   price_class         = "PriceClass_100"
@@ -252,17 +266,21 @@ resource "aws_cloudfront_distribution" "main" {
     origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
   }
 
-  # /assets/* → S3 (frontend). Content-hashed bundles: immutable, long-lived cache.
+  # /assets/* → S3 (frontend). Content-hashed bundles: immutable, long-lived cache on 2xx only.
   # Patterns don't overlap, so precedence order vs the behaviors above is irrelevant.
   ordered_cache_behavior {
-    path_pattern               = "/assets/*"
-    allowed_methods            = ["GET", "HEAD", "OPTIONS"]
-    cached_methods             = ["GET", "HEAD"]
-    target_origin_id           = "s3-webclient"
-    viewer_protocol_policy     = "redirect-to-https"
-    compress                   = true
-    cache_policy_id            = data.aws_cloudfront_cache_policy.caching_optimized.id
-    response_headers_policy_id = aws_cloudfront_response_headers_policy.webclient_immutable.id
+    path_pattern           = "/assets/*"
+    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
+    cached_methods         = ["GET", "HEAD"]
+    target_origin_id       = "s3-webclient"
+    viewer_protocol_policy = "redirect-to-https"
+    compress               = true
+    cache_policy_id        = data.aws_cloudfront_cache_policy.caching_optimized.id
+
+    function_association {
+      event_type   = "viewer-response"
+      function_arn = aws_cloudfront_function.immutable_assets.arn
+    }
   }
 
   restrictions {
