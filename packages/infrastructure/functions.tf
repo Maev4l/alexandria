@@ -17,7 +17,7 @@ locals {
 }
 
 module "api" {
-  source = "github.com/Maev4l/terraform-modules//modules/lambda-function?ref=v1.8.1"
+  source = "github.com/Maev4l/terraform-modules//modules/lambda-function?ref=v2.0.1"
 
   function_name = "alexandria-api"
   architecture  = "arm64"
@@ -58,7 +58,7 @@ module "api" {
 }
 
 module "api_trigger" {
-  source = "github.com/Maev4l/terraform-modules//modules/lambda-trigger-apigw?ref=v1.8.1"
+  source = "github.com/Maev4l/terraform-modules//modules/lambda-trigger-apigw?ref=v2.0.1"
 
   # The module appends "-http-api" to api_name when naming the HTTP API
   # resource. v1.6.0 derived "alexandria-api-http-api" from function_name;
@@ -92,7 +92,7 @@ module "api_trigger" {
 }
 
 module "indexer" {
-  source = "github.com/Maev4l/terraform-modules//modules/lambda-function?ref=v1.8.1"
+  source = "github.com/Maev4l/terraform-modules//modules/lambda-function?ref=v2.0.1"
 
   function_name                  = "alexandria-indexer"
   architecture                   = "arm64"
@@ -118,7 +118,7 @@ module "indexer" {
 }
 
 module "indexer_trigger" {
-  source = "github.com/Maev4l/terraform-modules//modules/lambda-trigger-dynamodb?ref=v1.8.1"
+  source = "github.com/Maev4l/terraform-modules//modules/lambda-trigger-dynamodb?ref=v2.0.1"
 
   function_name = module.indexer.function_name
   function_arn  = module.indexer.function_arn
@@ -167,7 +167,7 @@ module "indexer_trigger" {
 }
 
 module "consistency_manager" {
-  source = "github.com/Maev4l/terraform-modules//modules/lambda-function?ref=v1.8.1"
+  source = "github.com/Maev4l/terraform-modules//modules/lambda-function?ref=v2.0.1"
 
   function_name = "alexandria-consistency-manager"
   architecture  = "arm64"
@@ -189,7 +189,7 @@ module "consistency_manager" {
 }
 
 module "consistency_manager_trigger" {
-  source = "github.com/Maev4l/terraform-modules//modules/lambda-trigger-dynamodb?ref=v1.8.1"
+  source = "github.com/Maev4l/terraform-modules//modules/lambda-trigger-dynamodb?ref=v2.0.1"
 
   function_name = module.consistency_manager.function_name
   function_arn  = module.consistency_manager.function_arn
@@ -226,7 +226,7 @@ module "consistency_manager_trigger" {
 }
 
 module "user_onboarding" {
-  source = "github.com/Maev4l/terraform-modules//modules/lambda-function?ref=v1.8.1"
+  source = "github.com/Maev4l/terraform-modules//modules/lambda-function?ref=v2.0.1"
 
   function_name = "alexandria-user-onboarding"
   architecture  = "arm64"
@@ -248,7 +248,7 @@ module "user_onboarding" {
 }
 
 module "user_onboarding_trigger" {
-  source = "github.com/Maev4l/terraform-modules//modules/lambda-trigger-cognito?ref=v1.8.1"
+  source = "github.com/Maev4l/terraform-modules//modules/lambda-trigger-cognito?ref=v2.0.1"
 
   function_name = module.user_onboarding.function_name
   function_arn  = module.user_onboarding.function_arn
@@ -257,7 +257,7 @@ module "user_onboarding_trigger" {
 }
 
 module "user_approval" {
-  source = "github.com/Maev4l/terraform-modules//modules/lambda-function?ref=v1.8.1"
+  source = "github.com/Maev4l/terraform-modules//modules/lambda-function?ref=v2.0.1"
 
   function_name = "alexandria-user-approval"
   architecture  = "arm64"
@@ -283,7 +283,7 @@ module "user_approval" {
 # policy matches the "source" message attribute the responder sets, so this
 # lambda only sees decisions originating from Alexandria signup alerts.
 module "user_approval_trigger" {
-  source = "github.com/Maev4l/terraform-modules//modules/lambda-trigger-sns?ref=v1.8.1"
+  source = "github.com/Maev4l/terraform-modules//modules/lambda-trigger-sns?ref=v2.0.1"
 
   function_name = module.user_approval.function_name
   function_arn  = module.user_approval.function_arn
@@ -317,7 +317,7 @@ data "aws_ecr_image" "images_processing" {
 }
 
 module "image_processor" {
-  source = "github.com/Maev4l/terraform-modules//modules/lambda-function?ref=v1.8.1"
+  source = "github.com/Maev4l/terraform-modules//modules/lambda-function?ref=v2.0.1"
 
   function_name = "alexandria-image-processor"
   architecture  = "arm64"
@@ -336,7 +336,7 @@ module "image_processor" {
 }
 
 module "image_processor_trigger" {
-  source = "github.com/Maev4l/terraform-modules//modules/lambda-trigger-s3?ref=v1.8.1"
+  source = "github.com/Maev4l/terraform-modules//modules/lambda-trigger-s3?ref=v2.0.1"
 
   function_name = module.image_processor.function_name
   function_arn  = module.image_processor.function_arn
