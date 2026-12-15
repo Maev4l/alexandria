@@ -185,7 +185,7 @@ resource "aws_cloudfront_distribution" "main" {
 
   # API Gateway Origin
   origin {
-    domain_name = replace(module.api_trigger.api_endpoint, "https://", "")
+    domain_name = module.api_trigger.api_domain_name
     origin_id   = "api-gateway"
 
     custom_origin_config {
