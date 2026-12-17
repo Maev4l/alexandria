@@ -31,6 +31,11 @@ in JSX attributes and single quotes elsewhere.
 `yarn profile:stream` measures the stream at 1000 items; `yarn profile:search` measures the search
 mount.
 
+`test` and `test:watch` run vitest with `NODE_OPTIONS=--no-webstorage`. From Node 25, Node ships its
+own global `localStorage`, and without a `--localstorage-file` it is `undefined`. It shadows the
+jsdom storage the tests rely on, so every test touching `localStorage` (recent searches, the Search
+screen) throws on `localStorage.clear()`. Turning Node's web storage off lets jsdom's through.
+
 ---
 
 ## 2. Information architecture
