@@ -56,13 +56,12 @@ infra-output: ## Export Terraform outputs to client/CLI configs (was infra:outpu
 	region=$$(jq -r '.region.value // "$(REGION)"' "$$raw"); \
 	prev=$$(jq -c '{tableName: (.tableName // ""), bucketName: (.bucketName // "")}' ./packages/cli/bin/config.json 2>/dev/null || echo '{"tableName":"","bucketName":""}'); \
 	echo "$$prev" | jq --arg pool "$$pool" --arg region "$$region" '. + {userPoolId: $$pool, region: $$region}' > "$$cli"; \
-	cp "$$web" ./packages/web-client-v2/output.json; \
 	cp "$$web" ./packages/web-client-v3/output.json; \
 	cp "$$cli" ./packages/cli/bin/config.json; \
 	if [ -z "$$(jq -r '.tableName' "$$cli")" ] || [ -z "$$(jq -r '.bucketName' "$$cli")" ]; then \
 		echo "make: note — packages/cli/bin/config.json still needs tableName and bucketName; terraform outputs neither, so set them by hand." >&2; \
 	fi; \
-	echo "make: wrote web-client-v2, web-client-v3 and cli configs"
+	echo "make: wrote web-client-v3 and cli configs"
 
 backend-build: ## Build backend functions + images-processing arm64 image (was backend:build)
 	make -C packages/functions build
@@ -79,16 +78,6 @@ backend-deploy: ## Package, push image to ECR, then apply infra (was backend:dep
 	docker push $(ECR_REGISTRY)/$(IMAGE)
 	$(MAKE) infra-apply
 
-# THE FRONTEND IS v3. These targets pointed at web-client-v2 until the cutover; v2's source stays
-# in the repo as a reference, but nothing here builds or deploys it any more.
-#
-# Leaving them aimed at v2 would have been the more dangerous option: after the cutover
-# `frontend-deploy` still read as "deploy the app" while silently rolling production BACK to v2,
-# with `--delete` removing v3 as it went. A target whose name no longer matches what it does is
-# worse than one that does not exist.
-#
-# To build or serve v2 deliberately, use `yarn --cwd packages/web-client-v2 build|dev` — explicit,
-# and nothing anyone reaches for by habit.
 frontend-build: ## Sync configs then build the web client
 	$(MAKE) infra-output
 	yarn --cwd packages/web-client-v3 build

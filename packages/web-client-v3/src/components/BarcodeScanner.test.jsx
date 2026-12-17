@@ -188,9 +188,7 @@ describe('BarcodeScanner — the state machine', () => {
   // judged: at a 667-tall viewport the 416 frame pushed the document to 772px and the manual
   // escape to a bottom of 756, so the fallback path sat below the fold on a small phone. At 192
   // the document is exactly 667 and the escape ends at 532 — the whole screen fits on EVERY
-  // phone rather than only the large ones. It also matches web-client-v2's own scanner
-  // (`h-48 w-full max-w-xs`), which is where the height came from: the previous v2 is an
-  // anti-reference for IDENTITY, not for what a viewfinder has to physically fit into.
+  // phone rather than only the large ones.
   it('sets a fixed 192px height instead of the old 2:3 aspect ratio', () => {
     decodeFromVideoElementMock.mockReturnValue(new Promise(() => {}));
     const { container } = render(<BarcodeScanner onCode={() => {}} onError={() => {}} />);

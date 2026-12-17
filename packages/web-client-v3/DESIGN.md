@@ -11,7 +11,7 @@ and screen specification in `.claude/ui-v3.md`. This document describes what shi
 
 **Thesis.** Every book and film in the collection is a numbered volume in one imprint. It refuses
 the category default — a grid of cover art on warm paper, serif titles, a terracotta accent,
-shelves implied under the rows — which is precisely what `web-client-v2` is.
+shelves implied under the rows.
 
 **Own-world.** Gallimard's *Série Noire*: chrome yellow and black, thick framing rules, numbered
 volumes, overprinted stamps. The interface is built on the imprint's **text block** (cool paper

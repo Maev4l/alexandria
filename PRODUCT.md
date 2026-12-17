@@ -9,8 +9,7 @@ web
 ## Stack
 
 React 19 + Vite 6 + Tailwind CSS 4 + `vite-plugin-pwa`, with `aws-amplify` for Cognito
-auth and `react-router-dom` for routing — confirmed by the user as the same base as
-`packages/web-client-v2`. UI primitives are locally owned source files (shadcn-style, not a
+auth and `react-router-dom` for routing. UI primitives are locally owned source files (shadcn-style, not a
 component-library dependency). JavaScript only, no TypeScript; `yarn` with a package-local
 `yarn.lock` (no workspaces); Oxlint for linting.
 
@@ -173,10 +172,6 @@ minutes, refresh tokens 365 days.
 
 - **API contract:** `packages/functions/api/openapi.yaml` — authoritative and complete.
 - **Architecture:** `documentation/architecture.jpg` / `.drawio`.
-- **Existing v2 client:** `packages/web-client-v2/` — a working reference for *what the API
-  returns and which flows exist*, and an explicit anti-reference for how it looks.
-- **Reusable assets available but not mandated:** PWA icon set and Lottie animations in
-  `packages/web-client-v2/public/` and `src/assets/`.
 - **Real content:** the owner's actual collection. Item titles, summaries and metadata are
   **mixed English and French** — typography, line-breaking, and alphabetical grouping must
   handle French diacritics correctly.

@@ -66,9 +66,7 @@ Collections store `ItemCount` (updated via `IncrementCollectionItemCount`). This
 
 ## Frontend Merge
 
-Location: `web-client-v2/src/state/LibrariesContext.jsx` → `mergeItems()`
-
-Searches for matching collection by ID (not just last item) to handle interleaved standalone items:
+The client searches for the matching collection by ID (not just last item) to handle interleaved standalone items:
 
 ```js
 if (item.type === COLLECTION && item.partial) {
@@ -82,5 +80,3 @@ if (item.type === COLLECTION && item.partial) {
 - `api/repositories/dynamodb/items.go` - `QueryLibraryContentGrouped()`
 - `api/handlers/items.go` - `ListLibraryItems()`
 - `internal/persistence/models.go` - GSI1SK builders
-- `web-client-v2/src/state/LibrariesContext.jsx` - `mergeItems()`
-- `web-client-v2/src/components/CollectionCard.jsx` - skeleton display

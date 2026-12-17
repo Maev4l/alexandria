@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build `packages/web-client-v3` from scratch — a React 19 + Vite 6 + Tailwind 4 PWA rendering the "Noir Imprint" visual system over the unchanged Alexandria API, ready to replace `web-client-v2` at `alexandria.isnan.eu`.
+**Goal:** Build `packages/web-client-v3` from scratch — a React 19 + Vite 6 + Tailwind 4 PWA rendering the "Noir Imprint" visual system over the unchanged Alexandria API, served at `alexandria.isnan.eu`.
 
 **Architecture:** One `react-router-dom` stack rooted at `/libraries` with no tab bar; search pinned in the header. A thin `fetch` API layer with Cognito bearer injection feeds hand-rolled React Context stores. All order-sensitive and date-sensitive logic lives in pure modules under `src/lib/` and is the TDD core. A local Vite plugin serves the API from fixtures under `VITE_MOCK=1`, so every screen is buildable, testable and screenshot-able without AWS.
 
@@ -16,7 +16,6 @@ Every task's requirements implicitly include this section.
 
 **Backend and v2**
 - **Zero backend impact.** No endpoint added, changed or removed. Contract: `packages/functions/api/openapi.yaml`.
-- **Do not modify `packages/web-client-v2`.** It stays in production until cutover.
 - **Do not modify the spec documents.** `PRODUCT.md`, `packages/web-client-v3/DESIGN.md` and `.claude/ui-v3.md` are owned by the design session. A rule that cannot be built, fails contrast, or contradicts the API is a **spec defect** — report it and stop; do not work around it and do not edit those files. The only exception is Task 23, which reconciles them by explicit instruction.
 
 **Repo conventions**
@@ -621,7 +620,7 @@ Replace the `infra-output` recipe line with:
 
 ```make
 infra-output: ## Export Terraform outputs to client/CLI configs (was infra:output)
-	$(TF) output -json | jq '{alexandriaUserPoolId: .cognito_user_pool_id.value, alexandriaClientId: .cognito_user_pool_client_id.value, apiEndpoint: .api_endpoint.value}' | tee ./packages/web-client-v2/output.json ./packages/web-client-v3/output.json ./packages/cli/bin/config.json > /dev/null
+	$(TF) output -json | jq '{alexandriaUserPoolId: .cognito_user_pool_id.value, alexandriaClientId: .cognito_user_pool_client_id.value, apiEndpoint: .api_endpoint.value}' | tee ./packages/web-client-v3/output.json ./packages/cli/bin/config.json > /dev/null
 ```
 
 Append:

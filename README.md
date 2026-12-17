@@ -34,9 +34,6 @@ make frontend-deploy    # build, sync to S3, invalidate CloudFront
 `frontend-deploy` publishes to the live site. There is one bucket and one distribution, and the
 sync runs with `--delete`, so it replaces whatever is there.
 
-`packages/web-client-v2` is the previous client. It is kept for reference and nothing builds or
-deploys it; run its scripts directly with `yarn --cwd packages/web-client-v2` if you need to.
-
 ### Checks
 
 ```

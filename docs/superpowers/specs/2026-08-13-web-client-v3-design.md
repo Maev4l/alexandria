@@ -2,8 +2,8 @@
 
 ## Goal
 
-Build `packages/web-client-v3` from scratch: a React 19 + Vite 6 + Tailwind 4 PWA that
-replaces `packages/web-client-v2` at `alexandria.isnan.eu`, rendering the visual system
+Build `packages/web-client-v3` from scratch: a React 19 + Vite 6 + Tailwind 4 PWA served at
+`alexandria.isnan.eu`, rendering the visual system
 recorded in `packages/web-client-v3/DESIGN.md` ("The Noir Imprint") over the unchanged
 Alexandria API.
 
@@ -41,7 +41,6 @@ The final task of the plan reconciles it against what actually shipped.
 | `packages/functions/api/openapi.yaml` | the API contract |
 | `packages/functions/**` (Go) | what the API *actually* returns, where the OpenAPI is thin |
 | `docs/ui-design/ui-v3-mockup.html` | the approved comp — pixel target for libraries root, library browse and item detail, and law for those three screens |
-| `packages/web-client-v2/**` | reference for API response shapes and Amplify wiring only. **Anti-reference for IA and appearance.** Left untouched and working. |
 
 ## Decisions
 
@@ -296,7 +295,6 @@ a session, so the comped screen can be reproduced and reviewed before Cognito is
 ## Out of scope
 
 - Any backend, Lambda, or API change.
-- Any change to `packages/web-client-v2`, which stays in production until cutover.
 - A second bucket/distribution for a pre-cutover review URL (needs a user decision).
 - Offline browsing — `PRODUCT.md` fixes the app as online-only.
 - Anything implying data the API lacks: genres, tags, ratings, due dates, date sorting,
