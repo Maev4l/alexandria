@@ -119,6 +119,27 @@ describe('BarcodeScanner — the state machine', () => {
     expect(onCode).toHaveBeenCalledTimes(1);
   });
 
+  // The decoder keeps reporting the same code for as long as the book is in frame, and the caller
+  // ignores the repeats by checking its own busy state. That check only works if the handler
+  // called is the caller's CURRENT one: with the first render's handler, busy is false forever,
+  // and one held barcode started ten lookups in six seconds.
+  it('reports a later decode to the handler from the latest render, not the first', async () => {
+    let capturedCallback;
+    decodeFromVideoElementMock.mockImplementation((_video, callback) => {
+      capturedCallback = callback;
+      return Promise.resolve({ stop: vi.fn() });
+    });
+    const first = vi.fn();
+    const latest = vi.fn();
+    const { rerender } = render(<BarcodeScanner onCode={first} onError={() => {}} />);
+    await waitFor(() => expect(capturedCallback).toBeDefined());
+
+    rerender(<BarcodeScanner onCode={latest} onError={() => {}} busy />);
+    act(() => capturedCallback({ getText: () => '9782070408504' }, undefined));
+    expect(first).not.toHaveBeenCalled();
+    expect(latest).toHaveBeenCalledWith('9782070408504');
+  });
+
   it('moves to denied and calls onError when the browser refuses permission, rendering nothing', async () => {
     const onError = vi.fn();
     // The refusal arrives from `getUserMedia` now — the component asks the lease for a stream and

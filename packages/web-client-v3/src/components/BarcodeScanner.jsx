@@ -45,6 +45,14 @@ const hasCamera = () =>
 const BarcodeScanner = ({ onCode, onError, busy = false }) => {
   const videoRef = useRef(null);
   const controlsRef = useRef(null);
+  // The decode loop starts once, at mount, but the caller's handler changes on every render: it
+  // checks the caller's own busy state to ignore the repeats of a barcode still in frame. The loop
+  // therefore reads it from here. Calling the mount-time handler instead reads "not busy" forever,
+  // and starts one more lookup every half second.
+  const onCodeRef = useRef(onCode);
+  useEffect(() => {
+    onCodeRef.current = onCode;
+  });
   const [state, setState] = useState(() => (hasCamera() ? 'requesting' : 'unsupported'));
 
   // The stream is released when the app goes to the background (AddFlowLayout); this takes a
@@ -87,7 +95,7 @@ const BarcodeScanner = ({ onCode, onError, busy = false }) => {
         // The callback also fires on every frame with NO code found (a NotFoundException in
         // its error slot) — that is the ordinary state of a camera pointed at anything else,
         // not a failure, so only a real result is ever acted on here.
-        if (!cancelled && result) onCode(result.getText());
+        if (!cancelled && result) onCodeRef.current(result.getText());
       });
     };
 
@@ -136,9 +144,9 @@ const BarcodeScanner = ({ onCode, onError, busy = false }) => {
       // A decode still resolving is covered by the setup `.then()` above: `cancelled` is now
       // true, so it stops whatever controls it receives.
     };
-    // `onCode`/`onError` are event callbacks the caller may pass as fresh inline functions on
-    // every render; the effect reads their latest values through this closure at call time, so
-    // there is nothing reactive to add here beyond the mount itself.
+    // `onCode` is read through `onCodeRef`, so it is always the latest one. `onError` is the
+    // mount-time one: it reports how the camera attempt this effect started has ended, and that
+    // must not depend on anything the caller rendered since. Neither may restart the camera.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
