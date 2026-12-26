@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BarcodeFormat, DecodeHintType } from '@zxing/library';
 import { BrowserMultiFormatReader } from '@zxing/browser';
 import CaptureCaption from '@/components/CaptureCaption.jsx';
+import InkSquares from '@/components/imprint/InkSquares.jsx';
 import { acquireCameraStream } from '@/lib/cameraStream.js';
 import { useReattachOnVisible } from '@/lib/useReattachOnVisible.js';
 
@@ -23,7 +24,8 @@ const hasCamera = () =>
 // `CaptureCaption`, a printed caps plate pinned to the frame's bottom edge, naming `requesting`
 // and the caller's in-flight lookup. It is there because a viewport that has fired the slowest
 // call in the product must say so — a decode is automatic, so without it the reader gets no sign
-// the code was even read. Nothing else is drawn over the feed. The <video> is plain, and it sits
+// the code was even read. The lookup caption ends with the three waiting squares (InkSquares), which
+// move so that a slow lookup does not read as a frozen screen. Nothing else is drawn over the feed. The <video> is plain, and it sits
 // in this component's OWN ruled box (see the box comment below for its shape), not in the caller's
 // Volume Frame.
 //
@@ -194,11 +196,14 @@ const BarcodeScanner = ({ onCode, onError, busy = false }) => {
       {/* Two facts, deliberately, because an automatic decode gives the reader neither for free:
           that a code was captured at all, and that a lookup for it is now running. CoverCapture's
           mirror only owes the second — a shutter press already tells the reader the first. Same
-          vocabulary as the requesting caption above (caps, 11px, ink-soft, no spinner/overlay —
-          the surface stays the design session's), because this is the SAME kind of thing: state
-          text over a live, still-running feed, never a wash or a dimming. */}
+          printed plate as the requesting caption above, because this is the SAME kind of thing:
+          state text over a live, still-running feed, never a wash or a dimming. Only this one
+          waits on the network, so only this one carries the squares. */}
       {state === 'scanning' && busy && (
-        <CaptureCaption>Code read · looking it up</CaptureCaption>
+        <CaptureCaption>
+          Code read · looking it up
+          <InkSquares />
+        </CaptureCaption>
       )}
     </div>
   );

@@ -47,10 +47,8 @@ module "api" {
     SHARE_LIBRARIES_FILE_NAME = local.sharedLibrariesFilename
     LEK_SECRET_KEY            = "alexandria.lastevaluatedkey.secret"
     TMDB_ACCESS_TOKEN         = "alexandria.tmdb.access.token"
-    # SCRAPER_PROXY_API_KEY is left out on purpose, which makes the API call Babelio directly. The
-    # scraping proxy takes 38 to 50 s to return a Babelio page and API Gateway gives up after 30 s,
-    # so no lookup made through it could succeed.
-    OCR_MODEL = var.ocr_model
+    GOOGLE_BOOKS_API_KEY      = "alexandria.google.books.api.key"
+    OCR_MODEL                 = var.ocr_model
 
     # AWS Lambda Web Adapter forwards events to this port on 127.0.0.1.
     # Must match the port the Gin server binds to in api/cmd/main.go.

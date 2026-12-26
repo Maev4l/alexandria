@@ -13,7 +13,7 @@ auth and `react-router-dom` for routing. UI primitives are locally owned source 
 component-library dependency). JavaScript only, no TypeScript; `yarn` with a package-local
 `yarn.lock` (no workspaces); Oxlint for linting.
 
-Target package: `packages/web-client-v3/` (currently empty — greenfield build).
+Target package: `packages/web-client-v3/` (in production).
 
 ## Users
 
@@ -62,9 +62,9 @@ one collection rather than two apps.
   signal and poor light. The question is binary and urgent: do I already own this? This is
   the dominant reason the app gets opened.
 - **Cataloguing session at home.** A stack of new arrivals processed back-to-back: scan,
-  confirm, next. Detection is imperfect (multiple resolvers, per-resolver errors, no match
-  at all), so a manual path must always be reachable — manual ISBN entry for books, manual
-  title search for films.
+  confirm, next. Detection is imperfect (a lookup can fail, find nothing, or return an
+  incomplete or wrong result), so a manual path must always be reachable — manual ISBN entry for
+  books, manual title search for films.
 - **Lending at the door.** An item leaves with someone; the name is recorded in seconds.
   Later, the reverse.
 - **Browsing / showing off.** Occasional, lower-frequency: flipping through a library or

@@ -5,12 +5,14 @@ import (
 	"fmt"
 )
 
-// ErrNotFound and ErrConflict are the two categories the HTTP layer maps to a
-// status (404 and 409). Every other error is an infrastructure failure (500).
+// ErrNotFound and ErrConflict are the categories the HTTP layer maps to a status
+// (404 and 409). ErrUnavailable says that an outside source did not answer, so
+// that trying again may work. Every other error is an infrastructure failure (500).
 // Callers match with errors.Is, so any wrapping with %w keeps the category.
 var (
-	ErrNotFound = errors.New("not found")
-	ErrConflict = errors.New("conflict")
+	ErrNotFound    = errors.New("not found")
+	ErrConflict    = errors.New("conflict")
+	ErrUnavailable = errors.New("unavailable")
 )
 
 // Typed not-found errors keep the entity in the message for logs while still

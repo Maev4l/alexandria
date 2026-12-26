@@ -101,23 +101,28 @@ func (h *HTTPHandler) handleBookDetection(c *gin.Context, request DetectRequest)
 		}
 	}
 
-	resolvedBooks := h.s.ResolveBook(request.Code)
+	book, err := h.s.ResolveBook(request.Code)
+	if err != nil {
+		respondError(c, err, "The book sources did not answer. Try again in a moment.")
+		return
+	}
 
-	detectedBooks := make([]DetectedBookResponse, 0)
-	for _, r := range resolvedBooks {
+	// An unknown book is an empty list, not an error.
+	detectedBooks := make([]DetectedBookResponse, 0, 1)
+	if book != nil {
 		detectedBooks = append(detectedBooks, DetectedBookResponse{
-			Id:         r.Id,
-			Authors:    r.Authors,
-			Title:      r.Title,
-			Summary:    r.Summary,
-			PictureUrl: r.PictureUrl,
-			Isbn:       request.Code,
-			Source:     r.Source,
-			Error:      r.Error,
+			Id:         book.Id,
+			Authors:    book.Authors,
+			Title:      book.Title,
+			Summary:    book.Summary,
+			PictureUrl: book.PictureUrl,
+			// The code as sent, which the client saves with the book.
+			Isbn:   request.Code,
+			Source: book.Source,
 		})
 	}
 
-	c.JSON(http.StatusOK, DetectResponse{
+	c.JSON(http.StatusOK, DetectBooksResponse{
 		DetectedBooks: detectedBooks,
 	})
 }

@@ -28,7 +28,7 @@ const cover = (n) => `/mock-thumbnails/cover-${n}.webp`;
 
 // ---------------------------------------------------------------------------------------------
 // Term constants - each a sentinel query string, not a literal substring of what it returns
-// (same convention as ISBN_MIXED_ARTWORK etc. in mock-detections.js, which is not itself a valid
+// (same convention as ISBN_FOUND etc. in mock-detections.js, which is not itself a valid
 // ISBN check-digit-wise either: the constant is a lookup key, not a claim about matching logic).
 // ---------------------------------------------------------------------------------------------
 
@@ -43,7 +43,7 @@ export const TERM_MIXED = 'roman';
 export const TERM_LARGE = 'les';
 
 // One result, for the row's own layout uncrowded - the search-side twin of
-// ISBN_GOOGLE_BLANK_PICTURE's "exercise one thing at a time" reasoning in mock-detections.js.
+// the "one documented input per state" reasoning in mock-detections.js.
 export const TERM_SINGLE = 'nadja';
 
 // The zero state - where the honest limits ("search matches title, authors, directors, cast and
@@ -51,7 +51,7 @@ export const TERM_SINGLE = 'nadja';
 export const TERM_NONE = 'flapdoodle';
 
 // The request itself fails - a Lambda timeout, an unhandled panic, API Gateway's own 5xx. Named
-// like TITLE_NETWORK_ERROR / ISBN_NETWORK_ERROR in mock-detections.js for the same reason: a
+// like TITLE_NETWORK_ERROR / ISBN_SOURCES_DOWN in mock-detections.js for the same reason: a
 // client has to survive this regardless of how rare the real trigger is, and "no results" must
 // not be the only error path anyone ever designs for.
 export const TERM_ERROR = 'TRIGGER_SEARCH_ERROR';

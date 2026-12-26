@@ -55,6 +55,7 @@ components:
       properties:
         id:
           type: string
+          description: "ISBN-13 of the book looked up"
         authors:
           type: array
           items:
@@ -65,14 +66,12 @@ components:
           type: string
         pictureUrl:
           type: string
-          nullable: true
+          description: "Address of the cover, absent when there is none"
         isbn:
           type: string
         source:
           type: string
-        error:
-          type: string
-          nullable: true
+          description: "Sources that supplied a value that was kept, for example \"BnF, Google\". For diagnosis only"
 
     DetectedVideoResponse:
       type: object
@@ -112,6 +111,8 @@ components:
       properties:
         detectedBooks:
           type: array
+          description: "For books: zero or one book"
+          maxItems: 1
           items:
             $ref: "#/components/schemas/DetectedBookResponse"
         detectedVideos:
@@ -672,6 +673,12 @@ paths:
                 $ref: "#/components/schemas/DetectResponse"
         "400":
           description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: The book sources did not answer, trying again may work
           content:
             application/json:
               schema:

@@ -32,6 +32,7 @@ const BUSY_ONLY = new Set([
   'isDeleting',
   'isFetchingCover',
   'isReturning',
+  'isSaving',
   'savingKey != null',
 ]);
 

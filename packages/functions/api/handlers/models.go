@@ -21,7 +21,12 @@ type DetectedBookResponse struct {
 	PictureUrl *string  `json:"pictureUrl,omitempty"`
 	Isbn       string   `json:"isbn"`
 	Source     string   `json:"source"`
-	Error      *string  `json:"error,omitempty"`
+}
+
+// DetectBooksResponse holds zero or one book. The list is always sent, so that an
+// unknown book reads as an empty one.
+type DetectBooksResponse struct {
+	DetectedBooks []DetectedBookResponse `json:"detectedBooks"`
 }
 
 // DetectedVideoResponse represents a detected video from TMDB
@@ -39,8 +44,8 @@ type DetectedVideoResponse struct {
 	Error       *string  `json:"error,omitempty"`
 }
 
+// DetectResponse answers a film detection.
 type DetectResponse struct {
-	DetectedBooks  []DetectedBookResponse  `json:"detectedBooks,omitempty"`
 	DetectedVideos []DetectedVideoResponse `json:"detectedVideos,omitempty"`
 	ExtractedTitle *string                 `json:"extractedTitle,omitempty"` // Title extracted via OCR
 }

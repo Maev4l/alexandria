@@ -332,11 +332,8 @@ const VideoDetectionResults = () => {
                         applied vertically. It is NOT relocated to the head either; a reader does
                         not act on a film's provenance, so stating it once would still be stating
                         something nobody needs.
-                        It stays on the BOOK rows, where it genuinely varies (Google / Babelio /
-                        Goodreads), and on the failure notes below on both screens, where naming
-                        WHICH resolver did not answer is the whole content of the note. Same rule,
-                        different data — the same asymmetry that gives the two capture frames
-                        different shapes.
+                        The failure notes below do name their source, because
+                        naming WHICH resolver did not answer is the whole content of such a note.
                         Nothing is written before this: no candidate reaches itemsApi until the
                         reader confirms it themselves. */}
                     {/* THE PRIMARY PLATE, and the only one in this flow. At rest no chrome

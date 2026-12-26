@@ -5,13 +5,11 @@ import {
   IMAGE_OCR_NETWORK_ERROR,
   IMAGE_OCR_NO_RESULT,
   IMAGE_OCR_TRUE_MISS,
-  ISBN_GOOGLE_BLANK_PICTURE,
-  ISBN_MIXED_ARTWORK,
-  ISBN_MULTI_VOLUME,
-  ISBN_NETWORK_ERROR,
-  ISBN_NO_RESULT,
-  ISBN_RESOLVER_ERROR,
-  ISBN_TRUE_MISS,
+  ISBN_BARE,
+  ISBN_FOUND,
+  ISBN_LONG,
+  ISBN_NOT_FOUND,
+  ISBN_SOURCES_DOWN,
   TITLE_FIVE_CANDIDATES,
   TITLE_MIXED_ARTWORK,
   TITLE_NETWORK_ERROR,
@@ -27,90 +25,62 @@ const detect = (body) => handleMockRequest('POST', '/api/v1/detections', body);
 
 describe('handleMockRequest - POST /detections', () => {
   describe('books (type 0)', () => {
-    it('serves several candidates, most with artwork and one without', () => {
-      const res = detect({ type: 0, code: ISBN_MIXED_ARTWORK });
-      expect(res.status).toBe(200);
-      expect(res.body.detectedBooks).toHaveLength(3);
-      const withCover = res.body.detectedBooks.filter((c) => c.pictureUrl);
-      const withoutCover = res.body.detectedBooks.filter((c) => !c.pictureUrl);
-      expect(withCover.length).toBeGreaterThan(withoutCover.length);
-      expect(withoutCover).toHaveLength(1);
-      // `pictureUrl` must be ABSENT on the no-artwork candidate (Goodreads' nil pointer,
-      // `omitempty`), not present-as-`null` - a falsy check alone would also pass on a present
-      // empty string, which is a different, third state (see file header, fix round 2).
-      expect(withoutCover[0]).not.toHaveProperty('pictureUrl');
-      // Every candidate matched, so none carries the failed-resolver shape - `error` must be
-      // ABSENT (a nil `*string` with `omitempty`), not present-as-`null`.
-      expect(res.body.detectedBooks.every((c) => c.error == null)).toBe(true);
-      expect(res.body.detectedBooks.every((c) => !('error' in c))).toBe(true);
-    });
-
-    // Fix round 3: Google takes the address of its thumbnail field unconditionally
-    // (google.go:99, no nil/empty check), so a Google match with no cover serializes as a
-    // NON-NIL pointer to "" - present, not absent. This is a third artwork shape distinct from
-    // both "has a cover" (a real URL) and "absent" (Goodreads/TMDB above, whose pointer stays
-    // nil on a miss - goodreads.go:91-94, tmdb.go:267-270). Both halves matter: a check that only
-    // confirms the key is falsy would also pass on the wrong (absent) shape, and a check that
-    // only confirms it exists would also pass if it held a real URL - the case exists precisely
-    // because presence and truthiness disagree here.
-    it('models a Google candidate whose pictureUrl is present but empty, not absent', () => {
-      const res = detect({ type: 0, code: ISBN_GOOGLE_BLANK_PICTURE });
+    const book = (code) => {
+      const res = detect({ type: 0, code });
       expect(res.status).toBe(200);
       expect(res.body.detectedBooks).toHaveLength(1);
-      const candidate = res.body.detectedBooks[0];
-      expect(candidate.source).toBe('Google');
-      expect(candidate).toHaveProperty('pictureUrl');
-      expect(candidate.pictureUrl).toBeFalsy();
-      expect(candidate.pictureUrl).toBe('');
+      // The API's book answer carries no `error` key at all.
+      expect(res.body.detectedBooks[0]).not.toHaveProperty('error');
+      expect(res.body.detectedBooks[0].isbn).toBe(code);
+      return res.body.detectedBooks[0];
+    };
+
+    it('serves a complete book, with a summary long enough to be cut on screen', () => {
+      const found = book(ISBN_FOUND);
+      expect(ISBN_FOUND).toBe('9782070408504');
+      expect(found.title).toBe('Le Petit Prince');
+      expect(found.authors).toHaveLength(1);
+      expect(found.pictureUrl).toBeTruthy();
+      expect(found.summary.length).toBeGreaterThanOrEqual(700);
+      expect(found.source).toBe('BnF, Google');
     });
 
-    it('shows a failed resolver as a candidate, not a dropped one, beside two that succeeded', () => {
-      const res = detect({ type: 0, code: ISBN_RESOLVER_ERROR });
+    it('serves a long title with an unbroken word, five authors and a one-sentence summary', () => {
+      const long = book(ISBN_LONG);
+      expect(ISBN_LONG).toBe('9782070368228');
+      const bytes = new TextEncoder().encode(long.title).length;
+      expect(bytes).toBeGreaterThanOrEqual(90);
+      expect(bytes).toBeLessThanOrEqual(100);
+      expect(long.title.split(/\s/).some((word) => /^\p{L}{30}$/u.test(word))).toBe(true);
+      expect(long.authors).toHaveLength(5);
+      expect(long.pictureUrl).toBeTruthy();
+      expect(long.summary.match(/[.!?]/g)).toHaveLength(1);
+    });
+
+    it('serves a book with no summary and no cover', () => {
+      const bare = book(ISBN_BARE);
+      expect(ISBN_BARE).toBe('9791026823384');
+      expect(bare.title).toBe('Le zoo');
+      expect(bare.authors).toHaveLength(2);
+      expect(bare.summary).toBe('');
+      // Absent, not empty: the API leaves the key out when there is no cover.
+      expect(bare).not.toHaveProperty('pictureUrl');
+    });
+
+    it('answers an unknown ISBN with an empty list', () => {
+      expect(ISBN_NOT_FOUND).toBe('9781000000000');
+      const res = detect({ type: 0, code: ISBN_NOT_FOUND });
       expect(res.status).toBe(200);
-      expect(res.body.detectedBooks).toHaveLength(3);
-      const failed = res.body.detectedBooks.filter((c) => c.error != null);
-      const succeeded = res.body.detectedBooks.filter((c) => c.error == null);
-      expect(failed).toHaveLength(1);
-      expect(succeeded).toHaveLength(2);
-      // Mirrors babelio.go's real network/timeout failure shape: no id, no title, `authors`
-      // null (Go's zero-value nil slice, not an empty array) - a UI reading `.title` or
-      // `.authors.length` on this candidate must not crash on either.
-      expect(failed[0]).toMatchObject({
-        id: '',
-        title: '',
-        authors: null,
-        source: 'Babelio',
-        error: 'Unavailable - Try later.',
+      expect(res.body).toEqual({ detectedBooks: [] });
+    });
+
+    it('answers 502 with a message when the sources did not answer', () => {
+      expect(ISBN_SOURCES_DOWN).toBe('9999999999999');
+      const res = detect({ type: 0, code: ISBN_SOURCES_DOWN });
+      expect(res.status).toBe(502);
+      expect(res.body).toEqual({
+        message: 'The book sources did not answer. Try again in a moment.',
       });
-    });
-
-    // Fix round 2 (Finding 2): a real miss is never an empty array. Google always contributes
-    // exactly one errored candidate on zero results (google.go:81-88), even when the other two
-    // resolvers silently contribute nothing - so the aggregate is length 1, not 0. This is the
-    // shape Task 18's manual-entry predicate has to key off.
-    it('produces a length-1 array of all-errored candidates on a true miss, not an empty array', () => {
-      const res = detect({ type: 0, code: ISBN_TRUE_MISS });
-      expect(res.status).toBe(200);
-      expect(res.body.detectedBooks).toHaveLength(1);
-      expect(res.body.detectedBooks.every((c) => c.error != null)).toBe(true);
-      expect(res.body.detectedBooks[0]).toMatchObject({ source: 'Google', title: '' });
-    });
-
-    it('serves a genuinely empty response only for the rarer all-resolvers-unreachable case, distinct from a true miss', () => {
-      const res = detect({ type: 0, code: ISBN_NO_RESULT });
-      expect(res.status).toBe(200);
-      // omitempty on the real backend drops an empty slice entirely - absence IS the signal,
-      // not an empty array the client would have to know to treat the same way. This is NOT
-      // what "no book matches this ISBN" looks like (see ISBN_TRUE_MISS above) - it is kept as
-      // its own case only because the schema permits it and a client must survive it.
-      expect(res.body.detectedBooks).toBeUndefined();
-    });
-
-    it('fails the request itself on a network/server error, distinct from both miss shapes above', () => {
-      const res = detect({ type: 0, code: ISBN_NETWORK_ERROR });
-      expect(res.status).toBe(500);
-      expect(res.body.detectedBooks).toBeUndefined();
-      expect(typeof res.body.message).toBe('string');
     });
 
     it('400s a book detection request with no code', () => {
@@ -118,35 +88,8 @@ describe('handleMockRequest - POST /detections', () => {
       expect(res.status).toBe(400);
     });
 
-    it('falls back to a single clean candidate for any other code', () => {
-      const res = detect({ type: 0, code: '1234567890123' });
-      expect(res.status).toBe(200);
-      expect(res.body.detectedBooks).toHaveLength(1);
-      // `error` on a successful candidate must be ABSENT, not `null` - `toBeNull()` is exactly
-      // the assertion that would pass on the wrong (round-1) shape, so it is not used here.
-      expect(res.body.detectedBooks[0]).not.toHaveProperty('error');
-    });
-
-    // The longest list this screen can serve on the book side, and the reason it exists: nothing
-    // in either suite had ever rendered more than three candidates, so "what do five primary
-    // plates look like stacked" was a question nobody could answer by looking.
-    it('serves five candidates — three Google volumes against one ISBN, plus Babelio and Goodreads', () => {
-      const res = detect({ type: 0, code: ISBN_MULTI_VOLUME });
-      expect(res.status).toBe(200);
-      expect(res.body.detectedBooks).toHaveLength(5);
-      // The shape that makes this realistic rather than invented: Babelio and Goodreads emit at
-      // most one candidate each (verified — every `ch <-` in both resolvers is a zero- or
-      // one-element slice), so a long book list can only come from Google, which appends every
-      // item from `?q=isbn:` with no limit requested.
-      const bySource = (name) => res.body.detectedBooks.filter((c) => c.source === name);
-      expect(bySource('Google')).toHaveLength(3);
-      expect(bySource('Babelio')).toHaveLength(1);
-      expect(bySource('Goodreads')).toHaveLength(1);
-      // Every candidate answers the SAME identifier — they are volume records for one edition,
-      // not different books, which is what distinguishes this from the film side's title search.
-      expect(res.body.detectedBooks.every((c) => c.isbn === ISBN_MULTI_VOLUME)).toBe(true);
-      // One without artwork, so the empty frame is exercised inside a long list too.
-      expect(res.body.detectedBooks.filter((c) => !c.pictureUrl)).toHaveLength(1);
+    it('serves one clean book for any other code', () => {
+      expect(book('1234567890123').title).toBeTruthy();
     });
   });
 
@@ -279,7 +222,7 @@ describe('handleMockRequest - POST /detections', () => {
     // Guards the wiring in tools/mock-api.js itself, not just the fixture module in isolation.
     const res = handleMockRequest('POST', '/api/v1/detections', {
       type: 0,
-      code: ISBN_MIXED_ARTWORK,
+      code: ISBN_FOUND,
     });
     expect(res.status).toBe(200);
     expect(res.body.detectedBooks.length).toBeGreaterThan(0);

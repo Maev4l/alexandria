@@ -81,7 +81,7 @@ data "aws_iam_policy_document" "api" {
     resources = [
       "arn:aws:ssm:${local.region}:${local.account_id}:parameter/alexandria.lastevaluatedkey.secret",
       "arn:aws:ssm:${local.region}:${local.account_id}:parameter/alexandria.tmdb.access.token",
-      "arn:aws:ssm:${local.region}:${local.account_id}:parameter/alexandria.scraper.proxy.api.key"
+      "arn:aws:ssm:${local.region}:${local.account_id}:parameter/alexandria.google.books.api.key"
     ]
   }
 }

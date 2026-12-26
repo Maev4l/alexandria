@@ -4,6 +4,7 @@ import AppHeader from '@/components/AppHeader.jsx';
 import BarcodeScanner from '@/components/BarcodeScanner.jsx';
 import Field from '@/components/imprint/Field.jsx';
 import FlowMarks from '@/components/imprint/FlowMarks.jsx';
+import InkSquares from '@/components/imprint/InkSquares.jsx';
 import PlateButton from '@/components/imprint/PlateButton.jsx';
 import { detectionApi } from '@/api';
 import { NO_INPUT_MESSAGE, seedFromAddFlowState } from '@/lib/addFlowState.js';
@@ -28,7 +29,7 @@ const AddBook = () => {
     collectionId ? `?collectionId=${encodeURIComponent(collectionId)}` : ''
   }`;
   // The design session's own finding: a cataloguing session SITS on this screen and only passes
-  // THROUGH the candidate list, briefly, once per scan — so the FILING INTO mark belongs here at
+  // THROUGH the results screen, briefly, once per scan — so the FILING INTO mark belongs here at
   // least as much as there. Missing from this screen, it was missing from the
   // one place a whole session of back-to-back scans could actually see it.
   const collectionName = useCollectionName(libraryId, collectionId);
@@ -78,20 +79,20 @@ const AddBook = () => {
     setBusySource(source);
     try {
       const response = await detectionApi.book(rawCode);
-      // The candidates this call already paid for travel forward as a FAST PATH, exactly as
-      // AddVideo's do. Until now this response was thrown away and BookDetectionResults ran the
-      // identical `POST /detections` again on mount — two full Google/Babelio/GoodReads fan-outs
-      // per scan, on the connection PRODUCT.md describes as poor, in a flow whose whole layout
-      // argument is that it loops. The film path was fixed for this and its
-      // sibling was never checked.
+      // The book this call already paid for travels forward as a FAST PATH, as AddVideo's
+      // candidates do. Without it BookDetectionResults would run the identical
+      // `POST /detections` again on mount — two full lookups in the book sources per scan, on the
+      // connection PRODUCT.md describes as poor, in a flow whose whole layout argument is that it
+      // loops. The film path was fixed for this and its sibling was never checked.
       //
       // Tagged with the ISBN it answers, and trusted on the other side only when the tag
       // matches, so a stale value (browser back/forward, an edited query) falls through to a
       // real fetch instead of answering a different question. The query still carries `?isbn=`
       // unconditionally, so ruling H is untouched: state only ever saves a repeat call, it is
-      // never the only way to recover.
+      // never the only way to recover. `null` says "looked up, and unknown", which the results
+      // screen must tell apart from a history entry that carries no answer at all.
       navigate(resultsPath(rawCode), {
-        state: { candidates: response?.detectedBooks ?? [], forIsbn: rawCode },
+        state: { book: response?.detectedBooks?.[0] ?? null, forIsbn: rawCode },
       });
     } catch (err) {
       // Detection genuinely failing (a network/server error) is the one outcome that must NOT
@@ -226,6 +227,9 @@ const AddBook = () => {
             reason="Enter the 10- or 13-digit ISBN printed on the book first."
           >
             {isBusy ? 'Looking it up' : 'Look it up'}
+            {/* Only for a typed code: after a decode, the scanner's caption carries the mark,
+                and one wait gets one set of squares. */}
+            {busySource === 'manual' && <InkSquares />}
           </PlateButton>
         </form>
 

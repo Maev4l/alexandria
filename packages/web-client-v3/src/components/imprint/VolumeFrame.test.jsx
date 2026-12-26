@@ -124,6 +124,15 @@ describe('VolumeFrame', () => {
     // for every item, so nothing is ever cropped.
     expect(132 / 88).toBeCloseTo(3 / 2, 5);
   });
+  // The single-book results screen: the cover is what the reader checks before saving, so it
+  // takes the hero's dimensions, ruled in ink because the ground there is paper.
+  it('takes the result size on the book results screen, ruled in ink', () => {
+    const { container } = render(<VolumeFrame size="result" item={{ id: 'b', type: 0, title: 'X' }} />);
+    expect(container.firstChild.className).toContain('h-[198px]');
+    expect(container.firstChild.className).toContain('w-[132px]');
+    expect(container.firstChild.className).toContain('border-ink');
+  });
+
   // THE test for the bound. The retry exists for a thumbnail that is merely late; a thumbnail
   // that is permanently missing must stop asking. Before the bound there was nothing counting
   // attempts, so the timer cleared the flag, the <img> remounted, its onError set the flag, and

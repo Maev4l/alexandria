@@ -19,11 +19,11 @@ func (h *HTTPHandler) validateItemPayload(item *domain.LibraryItem) error {
 		return errors.New("invalid request - item title is mandatory")
 	}
 
-	if len(item.Title) > 100 {
+	if len(item.Title) > domain.MaxTitleBytes {
 		return errors.New("invalid request - title too long (max. 100 chars)")
 	}
 
-	if len(item.Summary) > 4000 {
+	if len(item.Summary) > domain.MaxSummaryBytes {
 		return errors.New("invalid request - summary too long (max. 4000 chars)")
 	}
 

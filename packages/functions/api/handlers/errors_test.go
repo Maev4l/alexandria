@@ -23,6 +23,7 @@ func TestRespondError_MapsSentinelsToStatus(t *testing.T) {
 		{"typed not found", domain.ErrLibraryNotFound, http.StatusNotFound},
 		{"wrapped not found", fmt.Errorf("wrap: %w", domain.ErrItemNotFound), http.StatusNotFound},
 		{"conflict", fmt.Errorf("%w: already shared", domain.ErrConflict), http.StatusConflict},
+		{"unavailable", fmt.Errorf("boom: %w", domain.ErrUnavailable), http.StatusBadGateway},
 		{"unknown error", errors.New("boom"), http.StatusInternalServerError},
 	}
 	for _, tt := range tests {
@@ -35,10 +36,11 @@ func TestRespondError_MapsSentinelsToStatus(t *testing.T) {
 			if recorder.Code != tt.want {
 				t.Fatalf("status = %d, want %d", recorder.Code, tt.want)
 			}
-			if tt.want == http.StatusInternalServerError && !strings.Contains(recorder.Body.String(), "Failed.") {
-				t.Errorf("500 body %q must carry the fallback message", recorder.Body.String())
+			// A server side failure answers with the caller's message.
+			if tt.want >= http.StatusInternalServerError && !strings.Contains(recorder.Body.String(), "Failed.") {
+				t.Errorf("%d body %q must carry the fallback message", recorder.Code, recorder.Body.String())
 			}
-			if tt.want != http.StatusInternalServerError && strings.Contains(recorder.Body.String(), "boom") {
+			if strings.Contains(recorder.Body.String(), "boom") {
 				t.Errorf("body %q leaks the error", recorder.Body.String())
 			}
 		})

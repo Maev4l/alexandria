@@ -204,7 +204,7 @@ const ItemForm = ({ type, initial, collections, onSubmit, submitLabel }) => {
       {/* Shared by both types, and editable rather than a re-fetch toggle ("the cover
           becomes editable"): detection frequently returns no cover at all, and gating a control
           on `pictureUrl` already existing excludes exactly the reader who needed one. The source
-          is never named ("from Babelio") — the reader cannot act on which resolver produced it,
+          is never named ("from Google") — the reader cannot act on which resolver produced it,
           only on the address itself, so that is the only thing this field states. A plain text
           input, not `.num`: an address is not a numeral. */}
       <Field

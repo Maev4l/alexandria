@@ -162,9 +162,10 @@ results → capture, however many loops, and unmounted the moment the reader lea
 no storage key to expire. Two alternatives are recorded as worse. `location.state` is not the channel
 this flow's **identifying inputs** may travel in — the code or title looked up, and the collection
 being filed into, ride in the query so a cold load can resume from the URL alone. State is not barred
-outright: it carries what is safely recoverable, which is why candidates already paid for ride to the
-results screen in it, tagged `forIsbn` or `forTitle`. **On the hop to results both capture screens
-assert the state EXACTLY, and non-empty** — those candidates and nothing else — which is what catches a
+outright: it carries what is safely recoverable, which is why an answer already paid for rides to the
+results screen in it — `{ book, forIsbn }` (`book: null` for an unknown ISBN) or
+`{ candidates, forTitle }`. **On the hop to results both capture screens
+assert the state EXACTLY** — that answer and nothing else — which is what catches a
 wholesale `location.state` forward riding on top of an already-correct query. Adding a tally would mean
 loosening those probes for a decoration. `sessionStorage` survives too much.
 
@@ -273,52 +274,52 @@ always present, for denied permission, poor light or a damaged barcode. Continuo
 save, return here for the next item.
 
 **States:** requesting permission; permission denied → manual only; scanning; decoding; submitting;
-no-result → offer manual entry at `/items/new/book`.
+lookup failed. `Enter by hand` goes to `/items/new/book`.
 
-**"No result" is NOT `candidates.length === 0`.** `services/resolvers/google.go:81-88` emits **one
-candidate carrying `error`** when `totalItems == 0`, and `tmdb.go:150-158` does the same — and video
-has a single resolver, so a film miss is *always* exactly one errored candidate. Only Babelio and
-GoodReads return an empty array. A `length === 0` test therefore never fires on a real miss and the
-reader is shown a screen of failures with no way forward.
-
-**The predicate is "no candidate without an error".** A zero-length response is a different condition —
-every resolver failing at the request level — and is a transport failure rather than a miss. Both lead
-to manual entry; only one says "we found nothing matching that".
+**No result** is an empty `detectedBooks`: the book sources do not know the ISBN, and the results screen
+says so. A failed lookup is a 502 and shows the app's usual error block here, with `Enter by hand` still
+available. While a lookup runs, the
+waiting squares (`InkSquares`) follow the camera caption after a scan, or sit in the `Looking it up`
+button after a typed ISBN.
 **API:** `POST /detections` with `type: 0` and `code`.
 
 ### BookDetectionResults — `/libraries/:libraryId/add/book/results`
-Candidate volumes from Google Books / Babelio / GoodReads, each with its source and its own possible
-`error`. Per the **preview-before-commit** discipline, nothing is filed until the reader confirms a
-candidate, and a per-resolver failure is shown rather than silently dropped. Each candidate carries its
-artwork in the 88×132 `candidate` Volume Frame — ruled and empty when a resolver supplies none —
-because on this screen the picture is what decides the match.
+One book, not a list: the 132×198 `result` cover, the title (22px) and authors, never cut, the first six
+lines of the summary with no "read more", and one `Use this` button. No source name and no Edit button: a
+saved book is edited from its own page. Someone scanning a pile checks the cover, presses `Use this` and
+scans the next, so the button sits level with the foot of the cover, above the summary, and moves down
+only when the title and authors are taller than the cover. A book without a summary shows no summary part.
+Per the **preview-before-commit** discipline, nothing is filed until the reader presses it.
 **API:** `POST /libraries/{libraryId}/books`.
 
-**`USE THIS` is the primary plate — the accent belongs on the commit, not on the fallback.** Filing a
-candidate is the flow's only write; the re-search stays `secondary`, so redo and commit do not look
-identical.
+**States:** searching (`Looking it up` and the waiting squares; only after a cold load, since the scan
+screen normally does the waiting); found; saving (disabled outline `Saving`); save failed (error block
+under the cover and button); unknown ISBN (`No match found` and `Enter by hand`, which opens the manual
+form with the ISBN filled in); lookup failed (error block and `Try again`).
 
-**Candidate counts, for anyone reasoning about list length.** Film is capped at **5** by
-`services/resolvers/tmdb.go:161` (`maxResults := 5`) — **our line, not TMDB's**, and someone could
-delete it without knowing a visual ruling rests on it. Book has **no cap anywhere**: Babelio and
-GoodReads emit at most one each, and `google.go:92-106` appends every item with no `maxResults`
-requested, so Google Books' default page size of 10 governs. Theoretical worst case 12. **Capping
-Google in the resolver is refused as a route to a visual outcome** — it is a product decision about
-whether to hide volume records, and `PRODUCT.md` binds this rework to require no endpoint changes.
+**The history state is trusted only when `forIsbn` matches and the `book` key is there.** History outlives
+an app update, and an entry carrying the tag without `book` would read as "no match" for a book nobody
+looked for.
 
-**A failed resolver is a NOTE, not a candidate, and must never be given a title.** It renders as a
-ruled note: no frame, no title role, no `USE THIS`. One line in the failure register naming the source
-and what happened — `BABELIO — NO ANSWER` — grouped after the real candidates. As built it rendered a
-full candidate row titled **`Untitled`**, which is fabricated content in the slot a reader scans first,
-and on a true miss (exactly one errored candidate) it put a volume called `Untitled` directly above
-`NO MATCH FOUND` — one screen making two opposite claims, the fabricated one louder.
+**`USE THIS` is the primary plate — the accent belongs on the commit, not on the fallback.**
 
-**The scanned code belongs once, at the head, in the mono** — every candidate carries the same ISBN by
-construction, so printing it per row is the reader's own input echoed three times.
+**Film candidates are capped at 5** by `services/resolvers/tmdb.go` (`maxResults := 5`) — **our line, not
+TMDB's**, and someone could delete it without knowing a visual ruling rests on it.
+
+**A failed resolver is a NOTE, not a candidate, and must never be given a title** (films; a book lookup has
+no per-source note). It renders as a ruled note: no frame, no title role, no `USE THIS`. One line in the
+failure register naming the source and what happened — `TMDB — NO ANSWER` — grouped after the real
+candidates. A candidate row titled `Untitled` would be fabricated content in the slot a reader scans first,
+and on a true miss would sit directly above `NO MATCH FOUND`.
+
+**A film miss is "no candidate without an error", not `length === 0`**: TMDB emits one candidate carrying
+`error` when nothing matches.
+
+**The looked-up code belongs once, at the head, in the mono.**
 
 **A results screen must survive a refresh, and the query string is what makes that possible.** A
-results screen holding candidates only in `location.state` is the "detail as a modal that cannot be
-refreshed" anti-pattern wearing a route. A cold load would arrive with no candidates and, worse, **no
+results screen holding its answer only in `location.state` is the "detail as a modal that cannot be
+refreshed" anti-pattern wearing a route. A cold load would arrive with no answer and, worse, **no
 collection**, so a reader who had chosen a board would resume filing standalone without being told. So
 the identifying input travels in the **query**: `?isbn=` and, when filing into a collection,
 `?collectionId=`. A cold load re-runs `POST /detections`, which is a read with no side effects.
@@ -332,7 +333,7 @@ the *capture* cannot be carried, so a cold load **before a title exists** has no
 **Both results routes keep a no-input branch** — a bare URL with no `?isbn=` / `?title=` is reachable by
 typing or sharing it — redirecting to the capture screen with a printed line. One construction, both
 screens, type-agnostic, and **it must not mention an image**: nothing was lost, there was simply never
-anything supplied. Neither screen ever renders an empty candidate list as a spinner that never resolves.
+anything supplied. Neither screen ever renders an empty answer as a wait that never resolves.
 
 ### AddVideo / VideoDetectionResults
 Cover capture via manual shutter (OCR through Bedrock/Claude vision) or a typed title. Results are TMDB
@@ -653,7 +654,7 @@ hash is hexadecimal, mostly letters, and the mono is reserved for numerals.
 
 ## 5. Flows
 
-**Add an item.** Library → add → Book or Film (sheet) → capture (scan / OCR / manual) → candidate list →
+**Add an item.** Library → add → Book or Film (sheet) → capture (scan / OCR / manual) → result (one book, or film candidates) →
 confirm → saved → back to capture for the next item. Cancel at any point returns to the library. Nothing
 is written before the confirm step.
 
@@ -685,7 +686,7 @@ Facts about the backend, not preferences. Nothing in the UI may contradict them.
 | Mutations return empty bodies | Re-read the single item after a write instead of assuming |
 | `picture` is a CloudFront URL produced asynchronously; often absent, and **synthesised from a template whenever `pictureUrl` exists without checking S3**, so a present URL may still 404 | The empty Volume Frame is a designed state. Degrade to it on load failure — never a broken-image glyph — and retry **once** on a 4s delay, then hold. The bound matters: a late thumbnail resolves on the second attempt, and a permanently missing one stops asking rather than re-requesting every 4s on every visible row. It re-arms only when the address changes, which is a new subject. Cache-bust with `?v={updatedAt}` |
 | **Optional fields are `omitempty`** (`handlers/models.go`), so `lentTo`, `picture`, `order`, `collectionId` and `updatedAt` arrive **absent, not null** | Any `=== null` test is wrong. Check presence, or use `== null` so `undefined` is covered. **This governs WRITES as well as reads: a spread cannot delete an absent key** — see the patch rule below |
-| **A detected candidate's `pictureUrl` can be PRESENT AND EMPTY** | `services/resolvers/google.go:99` takes the address of the thumbnail field unconditionally, so an item with no thumbnail yields a non-nil pointer to `""`; `goodreads.go:91-94` and `tmdb.go:267-270` set it only inside guards. Three resolvers, two shapes, one field. This is the single field rendered straight into an `<img src>`, and an empty src produces the broken-image glyph the design forbids — so here the row above is actively wrong: **test truthiness, not presence** |
+| **A detected `pictureUrl` may be absent** | The API leaves it out when there is no cover. It is the one field rendered straight into an `<img src>`, and an empty src produces the broken-image glyph the design forbids — so here **test truthiness, not presence** |
 | Renames and index updates propagate via streams (~100ms, not guaranteed) | Tolerate a just-written value not yet reflected everywhere |
 | Access/ID tokens 60 min, refresh 365 days | Silent refresh; a hard expiry returns to `/login` without losing the current route |
 
@@ -901,9 +902,10 @@ it**; the interval between writing one and breaking it can be a single commit.
   gets a probe and the correct one keeps having none — so a later refactor can silently make it the broken
   one.
 - **A fixture must contain the failure cases**, or the failure states go undesigned. The `/detections`
-  fixture serves: candidates where most carry artwork and one does not; one resolver erroring while others
-  succeed; a no-result response; and an `extractedTitle` that is plausibly wrong. It also carries a
-  **five-candidate** response so list-length questions are reviewable.
+  fixture serves, for books: a complete one, a long title with several authors, one with neither summary
+  nor cover, an unknown ISBN and a 502; for films: candidates where most carry artwork and one does not, a
+  no-result response, an `extractedTitle` that is plausibly wrong, and a **five-candidate** response so
+  list-length questions are reviewable.
 - **A fixture written to test a judgement must not model the easy version of it.** The five-film fixture is
   five *distinct* films, not five editions of one — `search/movie?query=` matches titles, unlike an ISBN —
   because five near-identical rows read trivially as "a list" and would have biased the judgement.

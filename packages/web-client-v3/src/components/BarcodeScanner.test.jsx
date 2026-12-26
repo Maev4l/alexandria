@@ -328,6 +328,27 @@ describe('BarcodeScanner — narrating a lookup in flight', () => {
     expect(node).toHaveTextContent(/looking it up/i);
   });
 
+  it('puts the waiting squares inside the lookup caption', async () => {
+    render(<BarcodeScanner onCode={() => {}} onError={() => {}} busy />);
+    const caption = await screen.findByText(/code read · looking it up/i);
+    expect(caption.querySelector('[data-mark="ink-squares"]')).not.toBeNull();
+  });
+
+  it('shows no squares while scanning with no lookup in flight', async () => {
+    const { container } = render(<BarcodeScanner onCode={() => {}} onError={() => {}} />);
+    await waitFor(() =>
+      expect(screen.queryByText(/requesting camera access/i)).not.toBeInTheDocument(),
+    );
+    expect(container.querySelector('[data-mark="ink-squares"]')).toBeNull();
+  });
+
+  it('shows no squares while requesting the camera, even if busy is set early', () => {
+    decodeFromVideoElementMock.mockReturnValue(new Promise(() => {}));
+    const { container } = render(<BarcodeScanner onCode={() => {}} onError={() => {}} busy />);
+    expect(screen.getByText(/requesting camera access/i)).toBeInTheDocument();
+    expect(container.querySelector('[data-mark="ink-squares"]')).toBeNull();
+  });
+
   it('does not narrate a lookup before the stream has attached, even if busy is set early', () => {
     decodeFromVideoElementMock.mockReturnValue(new Promise(() => {})); // never settles
     render(<BarcodeScanner onCode={() => {}} onError={() => {}} busy />);

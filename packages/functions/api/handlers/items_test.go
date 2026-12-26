@@ -24,6 +24,12 @@ type stubServices struct {
 	gotOwnerId   string
 	gotLibraryId string
 	gotItemId    string
+
+	book    *domain.ResolvedBook
+	bookErr error
+	gotCode string
+
+	videos []domain.ResolvedVideo
 }
 
 func (s *stubServices) GetLibraryItem(ownerId string, libraryId string, itemId string) (*domain.LibraryItem, error) {
@@ -31,6 +37,15 @@ func (s *stubServices) GetLibraryItem(ownerId string, libraryId string, itemId s
 	s.gotLibraryId = libraryId
 	s.gotItemId = itemId
 	return s.item, s.err
+}
+
+func (s *stubServices) ResolveBook(code string) (*domain.ResolvedBook, error) {
+	s.gotCode = code
+	return s.book, s.bookErr
+}
+
+func (s *stubServices) ResolveVideo(string) []domain.ResolvedVideo {
+	return s.videos
 }
 
 // newItemRequestContext builds a gin context carrying the path params and the

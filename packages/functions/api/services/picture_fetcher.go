@@ -7,28 +7,23 @@ import (
 	"strings"
 	"time"
 
-	"alexandria.isnan.eu/functions/api/services/proxy"
 	"github.com/corpix/uarand"
 	"github.com/rs/zerolog/log"
 )
 
+// pictureTimeout covers the whole download: redirects, headers and body. It is longer than the time the
+// lookup gives a cover source to answer, so that a cover shown to the reader is not lost when the book
+// is saved, and short enough to leave the save well within API Gateway's 30 s.
+const pictureTimeout = 10 * time.Second
+
 func fetchPicture(targetURL string) ([]byte, error) {
-	actualURL := targetURL
-	timeout := 3 * time.Second
-
-	if cfg := proxy.Lookup(targetURL); cfg != nil {
-		apiKey := proxy.GetAPIKey(cfg.APIKeyParam)
-		if apiKey != "" {
-			actualURL = cfg.BuildURL(apiKey, targetURL)
-			if cfg.TimeoutSeconds > 0 {
-				timeout = time.Duration(cfg.TimeoutSeconds) * time.Second
-			}
-			log.Debug().Str("pattern", cfg.Pattern).Msg("Picture fetch: routing through proxy")
-		}
+	httpClient := &http.Client{Timeout: pictureTimeout}
+	req, err := http.NewRequest(http.MethodGet, targetURL, nil)
+	if err != nil {
+		// The address is typed by the user: when it does not parse, req is nil and must not be used
+		log.Warn().Str("url", targetURL).Msgf("Invalid picture address: %s", err.Error())
+		return nil, err
 	}
-
-	httpClient := &http.Client{Timeout: timeout}
-	req, _ := http.NewRequest(http.MethodGet, actualURL, nil)
 	// Don't set Accept-Encoding manually - Go's http.Client handles gzip/deflate
 	// automatically and decompresses the response transparently
 	req.Header.Set("User-Agent", uarand.GetRandom())

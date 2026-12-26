@@ -34,16 +34,17 @@ disagree, the section wins and this line gets fixed. `D` = `DESIGN.md`, `U` = `.
 - State always carries words. An `aria-label` never carries fewer facts than the visible text. (D §8)
 - A disabled primary is the ruled outline, never a tinted plate. An action slot never holds an inert control. (D §5, §6)
 - Motion: 80ms linear swaps, 200ms sheet rise, instant under `prefers-reduced-motion`. No springs, no route transitions. (D §7)
+- One waiting animation: `InkSquares`, for book lookups only (still and inked under reduced motion, hidden from screen readers, always after words). (D §5, §7, U §4 AddBook)
 
 **Behaviour and data**
 
 - Render the server's order; the client never sorts and never uses `localeCompare`. (U §4 LibraryBrowse, D §4)
 - Nothing implies data the API lacks: no `createdAt`, due dates, genres, tags, ratings, watched state. (U §6)
-- Optional fields are omitted, not null: test with `== null` or presence, never `=== null`. A detected `pictureUrl` can be `""`, so test truthiness. (U §6)
+- Optional fields are omitted, not null: test with `== null` or presence, never `=== null`. A detected `pictureUrl` may be absent; test truthiness, so an empty string never reaches an `<img src>`. (U §6)
 - Mutations return empty bodies: re-read the item, and patch by **replacement, never merge**. (U §6)
 - Shared libraries: actions are absent, not disabled. Every long-press has a visible duplicate (Row Actions). (U §2, D §5)
 - Add-flow identifying inputs (`?isbn=`, `?title=`, `?collectionId=`) travel in the query, not `location.state`. (U §3, §4)
-- A detection miss is "no candidate without an error", not `length === 0`. An errored candidate renders as a note, never as a titled candidate. (U §4 AddBook, BookDetectionResults)
+- A book miss is an empty `detectedBooks`; a film miss is "no candidate without an error". An errored film candidate renders as a note, never as a titled candidate. (U §4 AddBook, BookDetectionResults)
 - Errors are inline with `role="alert"`; toasts are for confirmations only; destructive actions confirm in place. Never render `data.message`; branch on status codes, never on prose. (U §7, D §6)
 - Every authenticated screen has `<main>` and an `<h1>`; a built screen's header carries its own name, not the wordmark. (U §2, §7, `routeLandmarks.test.jsx`)
 - Search runs on submit, never as typed. Neither the stream nor search is windowed — measured; do not reinstate without new measurements. (U §4 Search, §7)

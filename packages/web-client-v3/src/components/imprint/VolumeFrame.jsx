@@ -22,6 +22,7 @@ export const RETRY_MS = 4000;
 const SIZES = {
   row: 'h-[72px] w-12 border-ink',
   candidate: 'h-[132px] w-[88px] border-ink',
+  result: 'h-[198px] w-[132px] border-ink',
   hero: 'h-[198px] w-[132px] border-paper',
 };
 
@@ -32,14 +33,16 @@ const SIZES = {
 // a book and a film take the IDENTICAL frame now. The Plate Line — AUTHOR vs DIRECTOR · YEAR —
 // is the only place they differ, and it already survives with no artwork at all.
 //
-// THREE SIZES, one ratio. `row` (48x72) is the browse stream, where a reader is scanning a
+// FOUR SIZES, one ratio. `row` (48x72) is the browse stream, where a reader is scanning a
 // thousand titles and the words do the work. `hero` (132x198) is item detail on the inverted
 // cover — ruled in paper rather than ink, because the ground is black there. `candidate`
-// (88x132) sits between them, on the detection-results screens, and it exists because on that
-// one screen "the picture is what decides the match": a candidate list is the
-// moment a reader compares editions, and choosing the wrong one writes a record they cannot
+// (88x132) sits between them, on the film results screen, and it exists because on that
+// screen "the picture is what decides the match": a candidate list is the
+// moment a reader compares versions, and choosing the wrong one writes a record they cannot
 // detect as wrong later. It shipped at the row's 48x72 — smaller than a stream row's job
 // required, on the screen with the most vertical room to spare (measured: 284px unused at 844).
+// `result` is the book results screen, which shows one book: the cover is what the reader checks
+// before saving, so it takes the hero's dimensions, ruled in ink because the ground is paper.
 //
 // `onFailedChange` surfaces the `failed` state below to whoever asked for it, without this
 // component taking on any opinion about what a caller does with it. Today that is only the

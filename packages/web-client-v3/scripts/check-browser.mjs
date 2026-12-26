@@ -34,9 +34,15 @@ import { indexLetterFor } from '../src/lib/sort.js';
 import { TERM_MIXED } from '../tools/mock-search.js';
 // The detection fixtures' own keys, imported for that same reason: a retyped ISBN would fall
 // through to the mock's default branch and the route would render a DIFFERENT state than the
-// check's name claims, green throughout. These two are chosen because they are the fixtures that
-// return enough candidates to overflow a 667px viewport, which is what the scroll checks need.
-import { ISBN_MULTI_VOLUME, TITLE_FIVE_CANDIDATES } from '../tools/mock-detections.js';
+// check's name claims, green throughout.
+import {
+  ISBN_BARE,
+  ISBN_FOUND,
+  ISBN_LONG,
+  ISBN_NOT_FOUND,
+  ISBN_SOURCES_DOWN,
+  TITLE_FIVE_CANDIDATES,
+} from '../tools/mock-detections.js';
 // The icon set's single source of truth (tools/pwa-icons.js), imported for the same reason as
 // the fixtures above: a list of files retyped here could pass while the manifest advertises a
 // different set entirely.
@@ -159,6 +165,62 @@ const shortTargets = () =>
     }
     return short;
   })();
+
+// Handed to page.evaluate: the three waiting squares as they are drawn right now, each with the
+// text colour of what holds them (the colour they are inked in).
+const readSquares = () =>
+  [...document.querySelectorAll('[data-mark="ink-squares"] > i')].map((el) => {
+    const s = getComputedStyle(el);
+    return {
+      width: el.offsetWidth,
+      height: el.offsetHeight,
+      radius: s.borderTopLeftRadius,
+      background: s.backgroundColor,
+      ink: getComputedStyle(el.parentElement.parentElement).color,
+    };
+  });
+
+const EMPTY_SQUARE = 'rgba(0, 0, 0, 0)';
+
+// Watches the squares for longer than one 1.6s cycle. Only a real browser can answer this: the
+// rhythm is CSS keyframes, which jsdom does not run.
+const checkSquaresRhythm = async (page, where) => {
+  const samples = [];
+  const started = Date.now();
+  while (Date.now() - started < 2000) {
+    samples.push(await page.evaluate(readSquares));
+    await new Promise((done) => setTimeout(done, 50));
+  }
+  const squares = samples.flat();
+  const stray = squares.find((sq) => sq.background !== EMPTY_SQUARE && sq.background !== sq.ink);
+  record(
+    squares.length > 0 && !stray,
+    `${where}: each square is only ever empty or inked, with no shade between`,
+    stray ? `${stray.background} (ink ${stray.ink})` : 'no squares sampled',
+  );
+  record(
+    [0, 1, 2].every(
+      (i) =>
+        samples.some((frame) => frame[i]?.background === EMPTY_SQUARE) &&
+        samples.some((frame) => frame[i] && frame[i].background === frame[i].ink),
+    ),
+    `${where}: every square is seen both empty and inked`,
+    'a square never changed',
+  );
+  record(
+    samples.some(
+      (frame) => frame.length === 3 && frame.every((sq) => sq.background === EMPTY_SQUARE),
+    ),
+    `${where}: all three are cleared together at one moment of the cycle`,
+    'never all empty',
+  );
+};
+
+// Read from the measurements of the book results screen.
+const isResultFrame = (b) =>
+  Math.round(b.frame.width) === 132 && Math.round(b.frame.height) === 198;
+const linesUp = (b) => Math.abs(b.button.bottom - b.frame.bottom) <= 1;
+const lineUpDetail = (b) => `button ends ${b.button.bottom}, frame ends ${b.frame.bottom}`;
 
 try {
   const page = await browser.newPage();
@@ -705,8 +767,8 @@ try {
   // DECLARED (`.className` contains `normal-case`), this asserts it SURVIVES the cascade as an
   // actually-resolved computed style, the same division as the sheet-heading check above.
   console.log("the FILING INTO mark's collection name is not uppercased");
-  // ISBN_MIXED_ARTWORK from tools/mock-detections.js — a real match, not a miss, so the
-  // candidate list (and the collection name mark beside it) actually renders. 'coll-melville' /
+  // ISBN_FOUND from tools/mock-detections.js — a real match, not a miss, so the book (and the
+  // collection name mark above it) actually renders. 'coll-melville' /
   // 'Melville' come from src/test/fixtures/items.js, already the fixture library this file uses
   // elsewhere in this script.
   await page.goto(
@@ -727,12 +789,10 @@ try {
   record(filingInto.text.trim() === 'Melville', 'the collection name renders intact', filingInto.text);
 
   // ---- The looked-up code renders in the mono, once, at the head ----
-  // Fix round 2, finding 2: the scanned ISBN used to print on every candidate row (the reader's
-  // own code echoed back three times, differentiating nothing); it now lives once at the head of
-  // the list, in Chivo Mono. `.num`'s declaration is asserted by the unit suite; whether it
+  // The scanned ISBN lives once at the head of the screen, in Chivo Mono. `.num`'s declaration is asserted by the unit suite; whether it
   // actually RESOLVES to the mono face is a computed-style fact jsdom cannot see, same division
   // as the two checks above. Reuses the page already loaded for the FILING INTO check.
-  console.log('the looked-up code renders in the mono at the head of the list');
+  console.log('the looked-up code renders in the mono at the head of the screen');
   await page.waitForSelector('[data-mark="lookup-code"]');
   const lookupCode = await page.evaluate(() => {
     const el = document.querySelector('[data-mark="lookup-code"]');
@@ -761,11 +821,11 @@ try {
     );
 
   // Waits for its own target before clicking, and REPORTS whether it clicked. The results
-  // screen renders its <h1> while still loading, so "the screen is here" and "a candidate is
+  // screen renders its <h1> while still loading, so "the screen is here" and "the answer is
   // here" are different moments — clicking on the first one is a no-op that leaves the next
   // wait to time out ten seconds later, blaming the wrong step. A helper that can silently
   // click nothing is the same shape as a mutation that silently does not land.
-  const useFirstCandidate = async () => {
+  const useTheBook = async () => {
     await page.waitForFunction(
       () => [...document.querySelectorAll('main button')].some((el) =>
         el.textContent.trim().toLowerCase().startsWith('use this'),
@@ -799,7 +859,7 @@ try {
     });
 
 
-    await useFirstCandidate();
+    await useTheBook();
     // The toast is rendered by ToastProvider OUTSIDE <main>, so it is waited on by its own hook.
     await page.waitForSelector('[data-toast]', { timeout: 10_000 });
     const toastText = await page.evaluate(() => document.querySelector('[data-toast]')?.textContent?.trim());
@@ -839,7 +899,7 @@ try {
       btn?.click();
     });
     await waitForScreen('Book results');
-    await useFirstCandidate();
+    await useTheBook();
     await waitForScreen('Add a book');
     const afterSecond = await page.evaluate(
       () => document.querySelector('[data-mark="session-tally"]')?.textContent?.trim(),
@@ -923,7 +983,7 @@ try {
     await page.goto(`${BASE}/libraries/lib-films/add/video/results?title=Les%20Tontons%20flingueurs`, {
       waitUntil: 'networkidle0',
     });
-    await useFirstCandidate();
+    await useTheBook();
     await waitForScreen('Add a film');
     await page.waitForFunction(
       () => document.querySelector('main video')?.readyState === 4,
@@ -980,7 +1040,7 @@ try {
     await page.goto(`${BASE}/libraries/lib-fiction/add/book/results?isbn=9782070408504`, {
       waitUntil: 'networkidle0',
     });
-    await useFirstCandidate();
+    await useTheBook();
     await waitForScreen('Add a book');
     await page.waitForFunction(() => document.querySelector('main video')?.readyState === 4, {
       timeout: 15_000,
@@ -995,7 +1055,7 @@ try {
       btn?.click();
     });
     await waitForScreen('Book results');
-    await useFirstCandidate();
+    await useTheBook();
     await waitForScreen('Add a book');
     await page.waitForFunction(() => document.querySelector('main video')?.readyState === 4, {
       timeout: 15_000,
@@ -1123,15 +1183,14 @@ try {
     await page.setViewport(previousViewport);
   }
 
-  // ---- The candidate screens are where the picture decides, so the picture gets room ----
+  // ---- The candidate rows are where the picture decides, so the picture gets room ----
   // On this one screen "the picture is what decides the match". It shipped at
   // the browse row's 48x72 — smaller than a stream row's job needs, on the screen with the most
   // vertical space to spare — and truncated the title as well, on the surface whose entire job is
-  // telling two editions of one book apart. A mis-selection here writes a record the reader
+  // telling two versions of one film apart. A mis-selection here writes a record the reader
   // cannot detect as wrong later.
   console.log('candidate rows give the artwork room and never cut the title');
   for (const [label, url, screenName] of [
-    ['book', '/libraries/lib-fiction/add/book/results?isbn=9782070408504', 'Book results'],
     ['film', '/libraries/lib-films/add/video/results?title=Les%20Tontons%20flingueurs', 'Film results'],
   ]) {
     await page.goto(`${BASE}${url}`, { waitUntil: 'networkidle0' });
@@ -1174,6 +1233,141 @@ try {
       `${label}: at least one candidate title actually wraps, so the check is not vacuous`,
       JSON.stringify(rows.map((r) => r.lines)),
     );
+  }
+
+  // ---- The book results screen shows one book, with its button in one place ----
+  // Someone scanning a pile checks the cover, presses the button and scans the next one, so the
+  // button must not travel with the length of the text. All of this is layout, which jsdom does
+  // not do.
+  console.log('the book results screen keeps the cover, the button and the text in their places');
+  {
+    const openResults = async (isbn, ready) => {
+      await page.goto(`${BASE}/libraries/lib-fiction/add/book/results?isbn=${isbn}`, {
+        waitUntil: 'networkidle0',
+      });
+      await page.waitForSelector(ready);
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+    };
+    const measureBook = () =>
+      page.evaluate(() => {
+        // eslint-disable-next-line unicorn/consistent-function-scoping -- runs in the page: the browser receives only this callback's source, so a module-level helper would not exist there
+        const box = (el) => {
+          const r = el.getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom, left: r.left, width: r.width, height: r.height };
+        };
+        const frame = document.querySelector('main div.border-2');
+        const button = document.querySelector('main button');
+        const column = button.closest('.flex-col');
+        const [title, authors] = column.querySelectorAll('p');
+        const summary = document.querySelector('[data-mark="result-summary"]');
+        const frameStyle = getComputedStyle(frame);
+        const text = (el) => ({
+          ...box(el),
+          overflowX: el.scrollWidth - el.clientWidth,
+          overflowY: el.scrollHeight - el.clientHeight,
+          fontSize: getComputedStyle(el).fontSize,
+        });
+        let summaryFacts = null;
+        if (summary) {
+          const zero = document.createElement('span');
+          zero.textContent = '0';
+          zero.style.font = getComputedStyle(summary).font;
+          document.body.append(zero);
+          summaryFacts = {
+            ...text(summary),
+            lineHeight: parseFloat(getComputedStyle(summary).lineHeight),
+            zeroWidth: zero.getBoundingClientRect().width,
+          };
+          zero.remove();
+        }
+        const region = document.querySelector('[data-scroll-region]');
+        return {
+          frame: box(frame),
+          frameRule: `${frameStyle.borderTopWidth} ${frameStyle.borderTopColor}`,
+          images: frame.querySelectorAll('img').length,
+          button: box(button),
+          ground: getComputedStyle(button).backgroundColor,
+          title: text(title),
+          authors: text(authors),
+          summary: summaryFacts,
+          sideways: Math.max(
+            region.scrollWidth - region.clientWidth,
+            document.documentElement.scrollWidth - window.innerWidth,
+          ),
+        };
+      });
+
+    await page.setViewport({ width: 390, height: 844 });
+    await openResults(ISBN_FOUND, '[data-mark="result-summary"]');
+    const found = await measureBook();
+    record(
+      isResultFrame(found) && found.frameRule === '2px rgb(11, 11, 11)',
+      'the cover frame is 132x198 with a 2px ink rule',
+      `${found.frame.width}x${found.frame.height}, ${found.frameRule}`,
+    );
+    record(linesUp(found), '"Use this" is level with the bottom of the cover', lineUpDetail(found));
+    record(found.ground === 'rgb(242, 194, 0)', '"Use this" is the imprint plate', found.ground);
+    record(found.title.fontSize === '22px', 'the title is set at 22px', found.title.fontSize);
+    record(
+      Math.abs(found.summary.height - 6 * found.summary.lineHeight) <= 1 &&
+        found.summary.overflowY > 0,
+      'a long summary shows six lines and no more',
+      `${found.summary.height}px at ${found.summary.lineHeight}px a line, ${found.summary.overflowY}px hidden`,
+    );
+
+    await openResults(ISBN_LONG, '[data-mark="result-summary"]');
+    const long = await measureBook();
+    record(
+      [long.title, long.authors].every((t) => t.overflowX <= 0 && t.overflowY <= 1),
+      'a long title and five authors are never cut',
+      JSON.stringify({ title: long.title, authors: long.authors }),
+    );
+    record(long.sideways <= 0, 'an unbroken long word causes no horizontal scroll', `${long.sideways}px`);
+    record(
+      long.button.top >= long.authors.bottom + 15 && long.button.bottom > long.frame.bottom,
+      'the button moves down when the text is taller than the cover, clear of the authors',
+      `authors end ${long.authors.bottom}, button ${long.button.top}-${long.button.bottom}, cover ends ${long.frame.bottom}`,
+    );
+
+    await openResults(ISBN_BARE, 'main button');
+    const bare = await measureBook();
+    record(
+      isResultFrame(bare) && bare.images === 0 && bare.summary === null,
+      'without a cover or a summary the empty frame holds its size and no summary part shows',
+      `${bare.frame.width}x${bare.frame.height}, ${bare.images} images, summary ${JSON.stringify(bare.summary)}`,
+    );
+    record(
+      Math.abs(bare.button.top - found.button.top) <= 1 &&
+        Math.abs(bare.button.left - found.button.left) <= 1,
+      'the button is in the same place with and without a cover and a summary',
+      `${bare.button.left},${bare.button.top} against ${found.button.left},${found.button.top}`,
+    );
+
+    for (const [isbn, ready, control] of [
+      [ISBN_NOT_FOUND, 'main button', 'Enter by hand'],
+      [ISBN_SOURCES_DOWN, 'main [role="alert"] button', 'Try again'],
+    ]) {
+      await openResults(isbn, ready);
+      const labels = await page.evaluate(() =>
+        [...document.querySelectorAll('main button')].map((el) => el.textContent.trim()),
+      );
+      record(labels.includes(control), `${isbn}: "${control}" is there`, JSON.stringify(labels));
+    }
+
+    await page.setViewport({ width: 1440, height: 900 });
+    await openResults(ISBN_FOUND, '[data-mark="result-summary"]');
+    const wide = await measureBook();
+    record(
+      isResultFrame(wide) && linesUp(wide),
+      'on a computer the cover and the button line up as on a phone',
+      `${wide.frame.width}x${wide.frame.height}, ${lineUpDetail(wide)}`,
+    );
+    record(
+      wide.summary.width <= 65 * wide.summary.zeroWidth,
+      'on a computer the summary is at most 65 characters wide',
+      `${wide.summary.width}px against ${65 * wide.summary.zeroWidth}px`,
+    );
+    await page.setViewport({ width: 390, height: 844 });
   }
 
   // ---- Three tab stops in one control must be distinguishable ----
@@ -1427,13 +1621,11 @@ try {
   // which the palette law reserves for the apparatus of ACTING, marked only the fallback path.
   // Filing a candidate is this flow's only write.
   //
-  // Asserted on the five-candidate fixtures rather than the three: five is the most either
-  // resolver can serve (TMDB slices to 5 at tmdb.go:161; the book side reaches five when Google
-  // returns three volume records for one ISBN alongside Babelio and Goodreads), so this renders
-  // the worst case for "is that a wall of accent" rather than the comfortable one.
+  // Asserted on the five-candidate fixture rather than the three: five is the most the resolver
+  // can serve (TMDB slices to 5 at tmdb.go:161), so this renders the worst case for "is that a
+  // wall of accent" rather than the comfortable one.
   console.log('the commit control is the plate, and the redo control is not');
   for (const [label, url, screenName, expectedRows] of [
-    ['book', '/libraries/lib-fiction/add/book/results?isbn=9782070368228', 'Book results', 5],
     ['film', '/libraries/lib-films/add/video/results?title=Le%20Samoura%C3%AF', 'Film results', 5],
   ]) {
     await page.goto(`${BASE}${url}`, { waitUntil: 'networkidle0' });
@@ -2779,7 +2971,7 @@ try {
       // both directions of a coverage manifest rather than one.
       '/libraries/lib-fiction/items/new/book',
       '/libraries/lib-fiction/edit',
-      // Task 18, fix round 1 finding 3: a candidate's ISBN now sets `.num`. Added here rather
+      // Task 18, fix round 1 finding 3: the looked-up ISBN sets `.num`. Added here rather
       // than left to slip past monoRouteCoverage.test.js's import-graph guard.
       '/libraries/lib-fiction/add/book/results',
       // Task 19: a video candidate's runtime (and, via the reused PlateLine, its year) now set
@@ -2871,7 +3063,7 @@ try {
   //
   // The check above proves "nothing but numerals may be mono" — every element that RESOLVES to
   // Chivo Mono is digit-dominant. It has a blind spot with a name and a history: it can only
-  // fail on a `.num` class that exists. A candidate's ISBN once rendered in the SANS on
+  // fail on a `.num` class that exists. A scanned ISBN once rendered in the SANS on
   // BookDetectionResults — no `.num` anywhere near it — and both this check and
   // monoText.test.js/monoRouteCoverage.test.js passed cleanly, because there was no mono site
   // to be wrong about. A human reading a screenshot caught it.
@@ -2942,7 +3134,7 @@ try {
         expected: item1984.isbn,
         px: 12,
       },
-      // The exact regression this whole manifest exists for: a candidate's scanned ISBN on the
+      // The exact regression this whole manifest exists for: the scanned ISBN on the
       // detection-results screen, reached via a query string rather than a fixture item id.
       //
       // The ONE literal `expected` in this manifest, and deliberately so: every other entry reads
@@ -3362,7 +3554,8 @@ try {
     const SHELL_ROUTES = [
       { url: '/libraries/lib-fiction/items/item-lent', name: 'item detail' },
       { url: '/search?q=roman', name: 'search' },
-      { url: `/libraries/lib-fiction/add/book/results?isbn=${ISBN_MULTI_VOLUME}`, name: 'book results' },
+      // One book fits a real phone, so this one is measured short, like the other short pages.
+      { url: `/libraries/lib-fiction/add/book/results?isbn=${ISBN_FOUND}`, name: 'book results', height: 300 },
       {
         url: `/libraries/lib-fiction/add/video/results?title=${encodeURIComponent(TITLE_FIVE_CANDIDATES)}`,
         name: 'film results',
@@ -3621,7 +3814,7 @@ try {
       '/libraries/lib-fiction',
       '/libraries/lib-fiction/items/item-lent',
       '/search?q=roman',
-      `/libraries/lib-fiction/add/book/results?isbn=${ISBN_MULTI_VOLUME}`,
+      `/libraries/lib-fiction/add/book/results?isbn=${ISBN_FOUND}`,
       `/libraries/lib-fiction/add/video/results?title=${encodeURIComponent(TITLE_FIVE_CANDIDATES)}`,
       '/libraries/lib-fiction/unshare',
       '/libraries/lib-fiction/items/item-1984/edit',
@@ -3685,7 +3878,7 @@ try {
       '/libraries/lib-fiction/items/item-lent',
       '/libraries/lib-fiction/items/item-1984',
       '/search?q=roman',
-      `/libraries/lib-fiction/add/book/results?isbn=${ISBN_MULTI_VOLUME}`,
+      `/libraries/lib-fiction/add/book/results?isbn=${ISBN_FOUND}`,
       `/libraries/lib-fiction/add/video/results?title=${encodeURIComponent(TITLE_FIVE_CANDIDATES)}`,
       '/libraries/lib-fiction/unshare',
       '/libraries/lib-fiction/items/item-1984/edit',
@@ -3724,6 +3917,120 @@ try {
       await new Promise((done) => setTimeout(done, 400));
       const short = await page.evaluate(shortTargets);
       record(short.length === 0, `${url} actions sheet: every tap target clears 48x48`, short.join(' | '));
+    }
+  }
+
+  // ---- The waiting squares, while a lookup is held open ----
+  // The lookup answers at once against the fixtures, so the request is intercepted and held:
+  // the wait is the state under test. The caption a SCAN raises cannot be reached here (the
+  // fake camera shows no barcode), so its squares are proven by BarcodeScanner.test.jsx.
+  console.log('the waiting squares show that a book lookup is running, and stay off the film screen');
+  {
+    const waitPage = await browser.newPage();
+    try {
+      await waitPage.setViewport({ width: 390, height: 844 });
+      await waitPage.setRequestInterception(true);
+      let held = null;
+      let onHeld = null;
+      waitPage.on('request', (request) => {
+        if (request.method() === 'POST' && request.url().endsWith('/api/v1/detections')) {
+          held = request;
+          onHeld?.();
+          return;
+        }
+        request.continue();
+      });
+      const waitForHeld = () =>
+        new Promise((resolve, reject) => {
+          if (held) {
+            resolve();
+            return;
+          }
+          const timer = setTimeout(
+            () => reject(new Error('the lookup request was never sent')),
+            10_000,
+          );
+          onHeld = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+      const release = () => {
+        held.continue();
+        held = null;
+      };
+      const countSquares = () =>
+        waitPage.evaluate(() => document.querySelectorAll('[data-mark="ink-squares"]').length);
+      const typeAndSubmit = async (path, value) => {
+        await waitPage.goto(`${BASE}${path}`, { waitUntil: 'networkidle0' });
+        await waitPage.waitForSelector('main form input');
+        await waitPage.type('main form input', value);
+        await waitPage.click('main form button[type=submit]');
+        await waitForHeld();
+      };
+      const startBookLookup = async () => {
+        await typeAndSubmit('/libraries/lib-fiction/add/book', '9782070408504');
+        await waitPage.waitForSelector('main form button [data-mark="ink-squares"]');
+      };
+
+      await waitPage.bringToFront();
+
+      // A reload of the results screen searches again. Not `networkidle0`: the request this
+      // page is waiting on is the one being held.
+      await waitPage.goto(`${BASE}/libraries/lib-fiction/add/book/results?isbn=${ISBN_FOUND}`, {
+        waitUntil: 'domcontentloaded',
+      });
+      await waitForHeld();
+      await waitPage.waitForSelector('main p[aria-busy="true"] [data-mark="ink-squares"]');
+      const reloading = await waitPage.evaluate(readSquares);
+      record(
+        reloading.length === 3,
+        'the results screen follows "Looking it up" with three squares',
+        `${reloading.length} squares`,
+      );
+      await checkSquaresRhythm(waitPage, 'results screen');
+      release();
+
+      await startBookLookup();
+      const drawn = await waitPage.evaluate(readSquares);
+      record(
+        drawn.length === 3 &&
+          drawn.every((sq) => sq.width === 8 && sq.height === 8 && sq.radius === '0px'),
+        'the button holds three 8x8 squares with square corners',
+        JSON.stringify(drawn),
+      );
+      await checkSquaresRhythm(waitPage, 'typed ISBN');
+      release();
+
+      await waitPage.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+      await startBookLookup();
+      const still = [await waitPage.evaluate(readSquares)];
+      await new Promise((done) => setTimeout(done, 500));
+      still.push(await waitPage.evaluate(readSquares));
+      record(
+        still.every(
+          (frame) => frame.length === 3 && frame.every((sq) => sq.background === sq.ink),
+        ),
+        'with reduced motion, the three squares stay inked and still',
+        JSON.stringify(still.map((frame) => frame.map((sq) => sq.background))),
+      );
+      release();
+      await waitPage.emulateMediaFeatures([]);
+
+      await waitPage.goto(`${BASE}/libraries/lib-films/add/video`, { waitUntil: 'networkidle0' });
+      await waitPage.waitForSelector('main form input');
+      const idle = await countSquares();
+      record(idle === 0, 'the idle film screen shows no waiting squares', `${idle} found`);
+      await typeAndSubmit('/libraries/lib-films/add/video', 'Les Tontons flingueurs');
+      await waitPage.waitForFunction(() =>
+        document.querySelector('main form button[type=submit]')?.textContent.includes('Looking up'),
+      );
+      const searching = await countSquares();
+      record(searching === 0, 'a film title search shows no waiting squares', `${searching} found`);
+      release();
+      await waitPage.setRequestInterception(false);
+    } finally {
+      await waitPage.close();
     }
   }
 

@@ -44,6 +44,20 @@ type ItemHistory struct {
 	ContinuationToken string
 }
 
+// Saving an item rejects longer values, so whatever proposes one must respect them.
+const (
+	MaxTitleBytes   = 100
+	MaxSummaryBytes = 4000
+)
+
+// BookRecord is what one source knows about a book. Empty fields are unknown.
+type BookRecord struct {
+	Title      string
+	Authors    []string
+	Summary    string
+	PictureUrl string
+}
+
 type ResolvedBook struct {
 	Id         string
 	Authors    []string
@@ -51,7 +65,6 @@ type ResolvedBook struct {
 	Summary    string
 	PictureUrl *string
 	Source     string
-	Error      *string
 }
 
 // ResolvedVideo represents a video resolved from TMDB

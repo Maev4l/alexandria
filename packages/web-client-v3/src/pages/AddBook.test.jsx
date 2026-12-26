@@ -82,7 +82,7 @@ describe('AddBook', () => {
   });
 
   // Fix round 3 (design-session finding 1): a cataloguing session SITS on this screen for the
-  // whole session and only passes THROUGH the candidate list once per scan, so FILING INTO
+  // whole session and only passes THROUGH the results screen once per scan, so FILING INTO
   // belongs here at least as much as there — it must survive being ignored across many scans,
   // which is exactly the property a mark shown only on the screen that flashes past does not
   // have. Its absence is what says "standalone", so both directions are asserted.
@@ -167,16 +167,16 @@ describe('AddBook', () => {
     await userEvent.type(screen.getByLabelText(/isbn/i), '9782070404209');
     await userEvent.click(screen.getByRole('button', { name: /look it up/i }));
     expect(detectionApi.book).toHaveBeenCalledWith('9782070404209');
-    // The state is asserted EXACTLY, not as `state:none` and not as "contains candidates". The
-    // code this screen looked up must travel in the query — ruling H — and the candidates it
-    // already paid for travel alongside as a tagged fast path, so the results screen need not
-    // repeat the whole resolver fan-out. An exact match is what still catches the regression the
+    // The state is asserted EXACTLY, not as `state:none` and not as "contains a book". The
+    // code this screen looked up must travel in the query — ruling H — and the book it
+    // already paid for travels alongside as a tagged fast path, so the results screen need not
+    // repeat the whole lookup. An exact match is what still catches the regression the
     // old `state:none` assertion was written for: a wholesale `location.state` forward riding on
     // top of a correct query fails here, because it would carry keys this shape does not have.
     expect(
       await screen.findByText(
         'landed:/libraries/lib-1/add/book/results?isbn=9782070404209 ' +
-          'state:{"candidates":[{"id":"g1","title":"Le Petit Prince","source":"Google"}],' +
+          'state:{"book":{"id":"g1","title":"Le Petit Prince","source":"Google"},' +
           '"forIsbn":"9782070404209"}',
       ),
     ).toBeInTheDocument();
@@ -189,7 +189,7 @@ describe('AddBook', () => {
     expect(
       await screen.findByText(
         'landed:/libraries/lib-1/add/book/results?isbn=9782070404209&collectionId=c1 ' +
-          'state:{"candidates":[],"forIsbn":"9782070404209"}',
+          'state:{"book":null,"forIsbn":"9782070404209"}',
       ),
     ).toBeInTheDocument();
   });
@@ -212,7 +212,7 @@ describe('AddBook', () => {
     expect(
       await screen.findByText(
         'landed:/libraries/lib-1/add/book/results?isbn=9782070408504 ' +
-          'state:{"candidates":[],"forIsbn":"9782070408504"}',
+          'state:{"book":null,"forIsbn":"9782070408504"}',
       ),
     ).toBeInTheDocument();
   });
@@ -250,6 +250,44 @@ describe('AddBook', () => {
     expect(screen.getByText('scanner-busy:false')).toBeInTheDocument();
     resolveLookup({ detectedBooks: [] });
     await screen.findByText(/^landed:/);
+  });
+
+  // The name is start-anchored for the same reason as above: a disabled primary also carries its
+  // `sr-only` reason. The squares are `aria-hidden` and add nothing to it.
+  it('puts the waiting squares in the button for a typed lookup, leaving its words alone', async () => {
+    vi.mocked(detectionApi.book).mockReturnValueOnce(new Promise(() => {}));
+    renderPage();
+    await userEvent.type(screen.getByLabelText(/isbn/i), '9782070404209');
+    await userEvent.click(screen.getByRole('button', { name: /^look it up/i }));
+    const button = screen.getByRole('button', { name: /^looking it up/i });
+    expect(button.querySelector('[data-mark="ink-squares"]')).not.toBeNull();
+  });
+
+  // The scanner's caption carries the squares after a decode: a second set in the button would
+  // be two marks for one wait.
+  it('puts no squares in the button for a lookup a scan started', async () => {
+    vi.mocked(detectionApi.book).mockReturnValueOnce(new Promise(() => {}));
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: /simulate decode/i }));
+    const button = screen.getByRole('button', { name: /^looking it up/i });
+    expect(button.querySelector('[data-mark="ink-squares"]')).toBeNull();
+  });
+
+  it('clears the squares when the lookup fails, leaving the alert and Enter by hand', async () => {
+    let failLookup;
+    vi.mocked(detectionApi.book).mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        failLookup = reject;
+      }),
+    );
+    renderPage();
+    await userEvent.type(screen.getByLabelText(/isbn/i), '9782070404209');
+    await userEvent.click(screen.getByRole('button', { name: /^look it up/i }));
+    expect(document.querySelector('[data-mark="ink-squares"]')).not.toBeNull();
+    failLookup(new Error('Something went wrong on our side. Try again in a moment.'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/something went wrong/i);
+    expect(document.querySelector('[data-mark="ink-squares"]')).toBeNull();
+    expect(screen.getByRole('link', { name: /^enter by hand$/i })).toBeInTheDocument();
   });
 
   it('still offers Enter by hand, unrelated to any ISBN lookup state, and carries the collection through its own query', async () => {

@@ -385,6 +385,46 @@
       transform: translateY(0);
     }
   }
+
+  /* The waiting squares (InkSquares.jsx). Print does not ease: step-end keeps each square either
+     empty or inked, never in between. */
+  @keyframes ink-first {
+    0% {
+      background-color: currentColor;
+    }
+
+    75% {
+      background-color: transparent;
+    }
+  }
+
+  @keyframes ink-second {
+    0% {
+      background-color: transparent;
+    }
+
+    25% {
+      background-color: currentColor;
+    }
+
+    75% {
+      background-color: transparent;
+    }
+  }
+
+  @keyframes ink-third {
+    0% {
+      background-color: transparent;
+    }
+
+    50% {
+      background-color: currentColor;
+    }
+
+    75% {
+      background-color: transparent;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

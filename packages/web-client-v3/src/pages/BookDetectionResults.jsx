@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import AppHeader from '@/components/AppHeader.jsx';
 import FlowMarks from '@/components/imprint/FlowMarks.jsx';
+import InkSquares from '@/components/imprint/InkSquares.jsx';
 import PlateButton from '@/components/imprint/PlateButton.jsx';
 import VolumeFrame from '@/components/imprint/VolumeFrame.jsx';
 import { detectionApi, itemsApi } from '@/api';
@@ -24,10 +25,11 @@ const BookDetectionResults = () => {
   const collectionId = params.get('collectionId') ?? undefined;
 
   const [status, setStatus] = useState('loading');
-  const [candidates, setCandidates] = useState([]);
+  // `null` once `ready` means the ISBN is unknown to the book sources.
+  const [book, setBook] = useState(null);
   const [errorMessage, setErrorMessage] = useState(null);
   const collectionName = useCollectionName(libraryId, collectionId);
-  const [savingKey, setSavingKey] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
   // Filing was completely silent before this: the POST succeeded, the app replaced back to the
   // capture screen, and the DOM there was textually identical to a fresh arrival. A reader could
   // not tell "saved, next please" from "something bounced me back" — and would not report it,
@@ -60,19 +62,19 @@ const BookDetectionResults = () => {
       });
       return;
     }
-    // The fast path: AddBook already ran this exact lookup and handed its own candidates over
-    // via `state`. Used ONLY when `forIsbn` matches the ISBN this render is showing — an
-    // unmatched or absent tag falls through to a real fetch, so a stale entry can never answer
-    // the wrong code. Identical in shape and reasoning to VideoDetectionResults' own fast path;
-    // this screen simply never had one, and paid for a second full resolver fan-out on every
-    // single scan because of it.
+    // The fast path: AddBook already ran this exact lookup and handed its answer over via
+    // `state`. Used ONLY when `forIsbn` matches the ISBN this render is showing — an unmatched
+    // or absent tag falls through to a real fetch, so a stale entry can never answer the wrong
+    // code. The `book` key must be there too: history outlives an update of the app, and an
+    // entry written by an earlier version carries the same tag without it, which would read as
+    // "no match" for a book nobody looked for.
     // `allowFastPath` is turned off by `Try again`, so a retry is always a real fetch — see
-    // VideoDetectionResults, where a retry re-serving tagged candidates as fresh was a shipped
+    // VideoDetectionResults, where a retry re-serving tagged results as fresh was a shipped
     // defect. This screen cannot reach that state today (state only ever arrives after a
     // SUCCESSFUL detection, so the tag never matches while `status` is 'error'), but a safety that
     // holds only because of the current call order is one refactor from not holding.
-    if (allowFastPath && location.state?.forIsbn === isbn) {
-      setCandidates(location.state.candidates ?? []);
+    if (allowFastPath && location.state?.forIsbn === isbn && 'book' in location.state) {
+      setBook(location.state.book);
       setErrorMessage(null);
       setStatus('ready');
       return;
@@ -82,7 +84,7 @@ const BookDetectionResults = () => {
     detectionApi
       .book(isbn)
       .then((response) => {
-        setCandidates(response?.detectedBooks ?? []);
+        setBook(response?.detectedBooks?.[0] ?? null);
         setStatus('ready');
       })
       .catch((err) => {
@@ -101,35 +103,24 @@ const BookDetectionResults = () => {
     load();
   }, [load]);
 
-  // Finding 1/2: a real miss is a NON-EMPTY array whose every entry carries
-  // `error` (Google always emits one on zero results), never `detectedBooks.length === 0` — the
-  // schema permits a genuinely empty array too, but that models every resolver being
-  // UNREACHABLE, not "no book matches this ISBN", and both must offer the same way forward.
-  const usable = candidates.filter((candidate) => !candidate.error);
-  // Grouped and rendered separately from `usable` (fix round 2 finding 1): a failed candidate
-  // is shown as a failure note, never as a row wearing a book's clothes.
-  const failed = candidates.filter((candidate) => candidate.error);
-  const offerManualEntry = status === 'ready' && usable.length === 0;
-
   const manualEntryPath = () => {
     const p = new URLSearchParams({ isbn });
     if (collectionId) p.set('collectionId', collectionId);
     return `/libraries/${libraryId}/items/new/book?${p}`;
   };
 
-  const onConfirm = async (candidate, key) => {
+  const onConfirm = async () => {
     setSaveError(null);
-    setSavingKey(key);
+    setIsSaving(true);
     try {
       await itemsApi.createBook(libraryId, {
-        title: candidate.title,
-        summary: candidate.summary,
-        authors: candidate.authors ?? [],
-        isbn: candidate.isbn || isbn,
-        // Truthiness, never presence: Google's own no-cover candidate is a
-        // PRESENT empty string, not an absent key, and `''` must degrade the same way an absent
+        title: book.title,
+        summary: book.summary,
+        authors: book.authors ?? [],
+        isbn: book.isbn || isbn,
+        // Truthiness, never presence: an empty string must degrade the same way an absent
         // `pictureUrl` does rather than being sent to the API as a real address.
-        pictureUrl: candidate.pictureUrl || null,
+        pictureUrl: book.pictureUrl || null,
         collectionId: collectionId ?? null,
         order: null,
       });
@@ -137,20 +128,20 @@ const BookDetectionResults = () => {
       // carrying the same collection, rather than exiting the flow after one item.
       //
       // `replace: true` is load-bearing, not cosmetic: this results page is SPENT the instant the
-      // candidate above is saved — its candidates answer an item that already exists — so pushing
+      // book above is saved — it answers with an item that already exists — so pushing
       // a new history entry on top of it leaves it reachable by pressing back from the capture
       // screen this loop lands on. Ten items in, that is ten back-steps to reach anything real.
       // Replacing it means the capture screen's own explicit "back goes to the library" (below)
       // is the only route away from here, in one step, regardless of how many items the session
       // has already catalogued.
-      confirm(`${candidate.title} filed`);
+      confirm(`${book.title} filed`);
       recordFiled();
       const p = collectionId ? `?collectionId=${encodeURIComponent(collectionId)}` : '';
       navigate(`/libraries/${libraryId}/add/book${p}`, { replace: true });
     } catch (err) {
       setSaveError(err.message);
     } finally {
-      setSavingKey(null);
+      setIsSaving(false);
     }
   };
 
@@ -175,7 +166,7 @@ const BookDetectionResults = () => {
         <FlowMarks collectionName={collectionName} filedCount={filedCount} />
 
         {status === 'error' && (
-          <div role="alert" className="border-t-2 border-out bg-paper-deep p-4 text-ink">
+          <div role="alert" className="mb-4 border-t-2 border-out bg-paper-deep p-4 text-ink">
             <p className="text-sm">{errorMessage}</p>
             {/* `() => load(false)`, never a bare `onClick={load}`: the click event would arrive
                 as `allowFastPath` and read truthy. */}
@@ -188,107 +179,65 @@ const BookDetectionResults = () => {
         {status === 'loading' && (
           <p className="caps text-xs font-bold text-ink-soft" aria-busy="true">
             Looking it up
+            <InkSquares />
           </p>
         )}
 
-        {/* Task 18, fix round 2 finding 2: the scanned code is one fact about the WHOLE lookup,
-            not a fact repeated on every candidate — all three rows below are resolutions of
-            this one input, so printing it three times differentiated nothing and cost every row
-            a line. It lives here once, in the mono (the mono face is reserved for numerals;
-            `data-mark` is check:browser's hook for the resolved font-family, same convention as
-            "filing-into-name" above). */}
+        {/* The mono face is reserved for numerals; `data-mark` is check:browser's hook for the
+            resolved font-family, same convention as "filing-into-name". */}
         {status !== 'loading' && isbn && (
           <p data-mark="lookup-code" className="num mb-4 text-[13px] text-ink-soft">
             {isbn}
           </p>
         )}
 
-        {status === 'ready' && usable.length > 0 && (
-          <ul className="flex flex-col gap-4">
-            {usable.map((candidate, index) => {
-              const key = candidate.id || `${candidate.source}-${index}`;
-              return (
-                <li key={key} className="flex gap-4 border-b-2 border-ink pb-4">
-                  {/* Reused as-is, not rebuilt: the standard 2:3 Volume Frame, ruled and empty
-                      whenever a resolver supplies no artwork. `|| null` collapses BOTH the
-                      absent case (Goodreads/TMDB) and the present-but-empty-string case
-                      (Google, ruling B) to the same falsy input `pictureSrc()` already treats
-                      as "no picture" — never an empty image source, which resolves against the
-                      page URL and produces the broken-image glyph the state grammar forbids outright. */}
-                  <VolumeFrame item={{ picture: candidate.pictureUrl || null }} size="candidate" />
-                  <div className="min-w-0 flex-1">
-                    {/* No `|| 'Untitled'` fallback (fix round 2 finding 1): a candidate reaching
-                        this branch already has no `error`, so its title is real. Fabricating
-                        one for the branch that DOES fail is a different bug this round removes
-                        entirely — see the failure register below, which never reaches this row
-                        at all. */}
-                    <p className="text-[17px] font-semibold leading-tight text-ink">
-                      {candidate.title}
-                    </p>
-                    {candidate.authors?.length > 0 && (
-                      <p className="truncate text-sm text-ink-soft">{candidate.authors.join(', ')}</p>
-                    )}
-                    <p className="caps mt-1 text-[11px] text-ink-soft">{candidate.source}</p>
-                    {/* Nothing is written before this: no candidate reaches itemsApi until
-                        the reader presses this button themselves. */}
-                    {/* THE PRIMARY PLATE, and the only one in this flow. At rest no chrome
-                        yellow existed anywhere in the add path: every `Use this`, both shutters,
-                        both manual escapes and the re-search were `secondary`, and the two
-                        `primary` submits are disabled at rest and therefore render AS the
-                        secondary outline. So the accent marked the fallback route and nothing
-                        else, against the palette law that `--imprint` is the apparatus of
-                        acting. Filing a candidate is this flow's only write.
-                        Three small plates in a list are not the accent spent decoratively —
-                        each is a genuine commit, and three ruled outlines read as three options
-                        where nothing acts. It also settles the head collision with no second
-                        mechanism: the re-search stays `secondary`, so redo and commit stop
-                        looking identical and the wider control is no longer the one that
-                        discards the answer. */}
-                    <PlateButton
-                      className="mt-2"
-                      disabled={savingKey != null}
-                      onClick={() => onConfirm(candidate, key)}
-                    >
-                      {savingKey === key ? 'Saving' : 'Use this'}
-                    </PlateButton>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+        {status === 'ready' && book && (
+          <div className="flex gap-4">
+            {/* `|| null` collapses an empty `pictureUrl` into the absent case: an empty image
+                source resolves against the page URL and draws the broken-image glyph. */}
+            <VolumeFrame item={{ picture: book.pictureUrl || null }} size="result" />
+            {/* The column stretches to the cover's height and the button sits at its foot, so
+                the button stays in one place from one scanned book to the next and only moves
+                when the title and authors are taller than the cover. Nothing is cut: this is
+                where the reader checks that the book is the one in their hand. */}
+            <div className="flex min-w-0 flex-1 flex-col items-start">
+              <p className="text-[22px] font-bold leading-[1.15] text-ink [overflow-wrap:anywhere]">
+                {book.title}
+              </p>
+              {book.authors?.length > 0 && (
+                <p className="mt-1 text-sm text-ink-soft [overflow-wrap:anywhere]">
+                  {book.authors.join(', ')}
+                </p>
+              )}
+              {/* Nothing is written before the reader presses this. It is the primary plate:
+                  filing is this flow's only write. */}
+              <div className="mt-auto pt-4">
+                <PlateButton disabled={isSaving} onClick={onConfirm}>
+                  {isSaving ? 'Saving' : 'Use this'}
+                </PlateButton>
+              </div>
+            </div>
+          </div>
         )}
 
-        {/* Fix round 2 finding 1: a failed resolver used to render as a FULL candidate — a
-            ruled frame, an invented `Untitled` title in the loudest role on the row, an ISBN
-            that was only ever the reader's own code echoed back. That was three faults at once:
-            fabricated content in the slot a reader scans first — implying data the app does not
-            have, which this system refuses outright — a screen that
-            could show `Untitled` directly above `NO MATCH FOUND` on a true miss (one candidate,
-            two opposite claims), and a hierarchy that buried the one fact that matters — this
-            source did not answer — last, in the quiet tone, under the invented one in ink.
-            A failure is a ruled NOTE now, not a candidate: no frame, no title role, no action,
-            grouped strictly after the real candidates so preview-before-commit still shows it
-            without dressing it as a volume. */}
-        {status === 'ready' && failed.length > 0 && (
-          <ul className="mt-4 flex flex-col">
-            {failed.map((candidate, index) => (
-              <li
-                key={candidate.id || `${candidate.source}-failed-${index}`}
-                className="caps border-t border-ink py-2 text-[11px] text-ink-soft"
-              >
-                {candidate.source} — no answer
-              </li>
-            ))}
-          </ul>
-        )}
-
+        {/* Above the summary, so a failed save is read next to the button that caused it. */}
         {saveError && (
           <p role="alert" className="mt-4 border-t-2 border-out bg-paper-deep p-4 text-sm text-ink">
             {saveError}
           </p>
         )}
 
-        {offerManualEntry && (
+        {status === 'ready' && book?.summary && (
+          <div className="mt-4 border-t-2 border-ink pt-4">
+            {/* Only the start: enough to recognise the book. The rest is on its own page once
+                saved. */}
+            <p data-mark="result-summary" className="line-clamp-6 text-sm text-ink">
+              {book.summary}
+            </p>
+          </div>
+        )}
+
+        {status === 'ready' && !book && (
           <div className="mt-4 border-2 border-ink p-8 text-center">
             <p className="caps text-xs font-bold text-ink-soft">No match found</p>
             <PlateButton

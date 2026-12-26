@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book results: one book</title>
+<style>
+/* Each face lists two addresses: the mockup server's, then the repository's own font files. */
+@font-face { font-family: "Archivo"; font-weight: 400 900; font-stretch: 62% 125%;
+  src: url("/files/archivo-var-latin.woff2") format("woff2"),
+       url("../../../packages/web-client-v3/public/fonts/archivo-var-latin.woff2") format("woff2"); }
+@font-face { font-family: "Chivo Mono"; font-weight: 400 700;
+  src: url("/files/chivo-mono-var-latin.woff2") format("woff2"),
+       url("../../../packages/web-client-v3/public/fonts/chivo-mono-var-latin.woff2") format("woff2"); }
+:root { --paper:#f6f6f3; --paper-deep:#ecece7; --ink:#0b0b0b; --ink-soft:#5a5a57; --imprint:#f2c200; --out:#d8412f; }
+* { box-sizing: border-box; margin: 0; border-radius: 0; }
+body { background:#d5d5d0; color:var(--ink); font:16px/1.4 "Archivo", system-ui, sans-serif; padding:32px; }
+.sheet-title { font-size:20px; font-weight:800; }
+.sheet-note { font-size:14px; max-width:70ch; margin:8px 0 32px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,360px); gap:40px 32px; }
+.label { font-size:14px; font-weight:700; margin-bottom:8px; }
+.label span { display:block; font-weight:400; color:var(--ink-soft); min-height:40px; }
+.phone { width:360px; height:640px; background:var(--paper); display:flex; flex-direction:column; outline:1px solid var(--ink-soft); }
+.wide { width:100%; max-width:1136px; height:480px; background:var(--paper); display:flex; flex-direction:column; outline:1px solid var(--ink-soft); }
+header { border-bottom:2px solid var(--ink); padding:16px 16px 8px; }
+header div { min-height:48px; display:flex; align-items:center; gap:8px; }
+header svg { margin-left:-12px; padding:12px; width:48px; height:48px; color:var(--ink-soft); flex:none; }
+header b { font-size:20px; font-weight:800; line-height:1.25; }
+main { flex:1; min-height:0; overflow-y:auto; padding:16px; }
+.caps { text-transform:uppercase; letter-spacing:.08em; }
+.num { font-family:"Chivo Mono", ui-monospace, monospace; font-variant-numeric:tabular-nums; }
+.marks { font-size:11px; font-weight:700; letter-spacing:.16em; color:var(--ink-soft); margin-bottom:16px; }
+.marks .num { letter-spacing:normal; }
+.code { font-size:13px; color:var(--ink-soft); margin-bottom:16px; }
+.book { display:flex; gap:16px; }
+.cover { flex:none; width:132px; height:198px; border:2px solid var(--ink); display:flex; overflow:hidden; }
+.art { flex:1; padding:12px 10px; display:flex; flex-direction:column; justify-content:space-between; color:#f6f6f3; font-weight:800; font-size:14px; line-height:1.15; }
+.art small { font-weight:400; font-size:11px; }
+.facts { min-width:0; flex:1; display:flex; flex-direction:column; align-items:flex-start; }
+.title { font-size:22px; font-weight:700; line-height:1.15; overflow-wrap:anywhere; }
+.authors { font-size:14px; color:var(--ink-soft); margin-top:3px; }
+.facts button { margin-top:auto; }
+.gap { height:16px; flex:none; }
+button { font:800 12px/1.4 "Archivo", system-ui, sans-serif; text-transform:uppercase; letter-spacing:.12em; min-height:48px; padding:8px 16px; color:var(--ink); border:2px solid var(--ink); background:transparent; }
+button.primary { background:var(--imprint); border-color:var(--imprint); }
+.summary { margin-top:16px; border-top:2px solid var(--ink); padding-top:16px; font-size:14px; max-width:65ch; }
+.summary p { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:6; overflow:hidden; }
+.alert { border-top:2px solid var(--out); background:var(--paper-deep); padding:16px; font-size:14px; }
+.alert button { margin-top:16px; }
+.none { border:2px solid var(--ink); padding:32px; text-align:center; }
+.none p, .looking { font-size:12px; font-weight:700; color:var(--ink-soft); }
+.none button { margin-top:16px; }
+.ink { display:inline-flex; gap:4px; margin-left:8px; vertical-align:baseline; }
+.ink i { width:8px; height:8px; border:1px solid currentColor; background:currentColor; animation:strike-1 1.6s step-end infinite; }
+.ink i:nth-child(2) { animation-name:strike-2; }
+.ink i:nth-child(3) { animation-name:strike-3; }
+/* Each square is either empty or inked, never in between. */
+@keyframes strike-1 { 0% { background:currentColor } 75% { background:transparent } }
+@keyframes strike-2 { 0% { background:transparent } 25% { background:currentColor } 75% { background:transparent } }
+@keyframes strike-3 { 0% { background:transparent } 50% { background:currentColor } 75% { background:transparent } }
+@media (prefers-reduced-motion: reduce) { .ink i { animation:none; } }
+.camera { position:relative; height:192px; border:2px solid var(--ink); background:#8d8a80; display:flex; align-items:center; justify-content:center; }
+.bars { width:190px; height:84px; background:repeating-linear-gradient(90deg,#0b0b0b 0 3px,#f6f6f3 3px 5px,#0b0b0b 5px 6px,#f6f6f3 6px 10px); outline:12px solid #f6f6f3; }
+.caption { position:absolute; left:0; right:0; bottom:0; background:var(--paper); color:var(--ink-soft); font-size:11px; font-weight:700; padding:8px; }
+.field { margin:24px 0; }
+.field label { display:block; font-size:11px; font-weight:700; margin-bottom:4px; }
+.field div { border:2px solid var(--ink); min-height:48px; padding:11px 12px; font-size:16px; }
+.field small { display:block; font-size:13px; color:var(--ink-soft); margin-top:4px; }
+.link { font-size:14px; text-decoration:underline; text-underline-offset:3px; margin-top:28px; }
+</style>
+</head>
+<body>
+<p class="sheet-title">Book results: one book instead of a list</p>
+<p class="sheet-note">Rough mockup. The layout, type sizes and colours follow the app; covers and summaries are invented samples.</p>
+
+<div class="grid">
+
+<section><p class="label">1. Found<span>The button stays level with the bottom of the cover, however long the summary is.</span></p>
+<div class="phone"><header><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg><b>Book results</b></div></header><main>
+<p class="marks caps">Filed this session · <span class="num">4</span></p>
+<p class="code num">9782070358724</p>
+<div class="book"><div class="cover"><div class="art" style="background:#7a1f1a">L’étoile du diable<small>Jo Nesbø</small></div></div>
+<div class="facts"><p class="title">L’étoile du diable</p><p class="authors">Jo Nesbø</p><div class="gap"></div><button class="primary">Use this</button></div></div>
+<div class="summary"><p>Oslo étouffe sous la canicule quand une jeune femme est retrouvée morte dans son appartement. Un petit diamant rouge en forme d’étoile est caché sous sa paupière. L’inspecteur Harry Hole, au bord du renvoi, reçoit l’enquête avec le collègue dont il se méfie le plus. Cinq jours plus tard, une autre femme disparaît, et une nouvelle étoile est retrouvée. Hole comprend que le tueur suit un plan précis, et que le temps lui est compté avant la prochaine victime.</p></div>
+</main></div></section>
+
+<section><p class="label">2. Found, long title, several authors<span>Nothing is cut. The button moves down only when the text is taller than the cover.</span></p>
+<div class="phone"><header><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg><b>Book results</b></div></header><main>
+<p class="code num">9782365770323</p>
+<div class="book"><div class="cover"><div class="art" style="background:#27434f">Le corps d’un journaliste<small>Wood, Burchielli</small></div></div>
+<div class="facts"><p class="title">Le corps d’un journaliste et autres récits de la zone démilitarisée</p><p class="authors">Brian Wood, Riccardo Burchielli, Kristian Donaldson</p><div class="gap"></div><button class="primary">Use this</button></div></div>
+<div class="summary"><p>Un jeune reporter-photographe arrive à Manhattan, devenue une zone de guerre entre deux armées. Il y reste, seul journaliste à raconter la vie de ceux qui n’ont pas pu partir.</p></div>
+</main></div></section>
+
+<section><p class="label">3. Found, no cover and no summary<span>The empty frame, as elsewhere in the app. The summary part is simply absent.</span></p>
+<div class="phone"><header><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg><b>Book results</b></div></header><main>
+<p class="code num">9791026823384</p>
+<div class="book"><div class="cover"></div>
+<div class="facts"><p class="title">Le zoo</p><p class="authors">Scott Snyder, Nick Dragotta</p><div class="gap"></div><button class="primary">Use this</button></div></div>
+</main></div></section>
+
+<section><p class="label">4. Saving failed<span>The app’s usual error block. Only its position is new: right under the button.</span></p>
+<div class="phone"><header><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg><b>Book results</b></div></header><main>
+<p class="code num">9782070358724</p>
+<div class="book"><div class="cover"><div class="art" style="background:#7a1f1a">L’étoile du diable<small>Jo Nesbø</small></div></div>
+<div class="facts"><p class="title">L’étoile du diable</p><p class="authors">Jo Nesbø</p><div class="gap"></div><button class="primary">Use this</button></div></div>
+<p class="alert" style="margin-top:16px">Something went wrong on our side. Try again in a moment.</p>
+<div class="summary"><p>Oslo étouffe sous la canicule quand une jeune femme est retrouvée morte dans son appartement. Un petit diamant rouge en forme d’étoile est caché sous sa paupière.</p></div>
+</main></div></section>
+
+<section><p class="label">5. Saving<span>The button turns to an outline and reads “Saving”, as today.</span></p>
+<div class="phone"><header><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg><b>Book results</b></div></header><main>
+<p class="code num">9791026823384</p>
+<div class="book"><div class="cover"></div>
+<div class="facts"><p class="title">Le zoo</p><p class="authors">Scott Snyder, Nick Dragotta</p><div class="gap"></div><button>Saving</button></div></div>
+</main></div></section>
+
+<section><p class="label">6a. Looking it up, results screen<span>Seen only after a reload. New: three squares are inked one by one, then cleared.</span></p>
+<div class="phone"><header><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg><b>Book results</b></div></header><main>
+<p class="looking caps">Looking it up<span class="ink" aria-hidden="true"><i></i><i></i><i></i></span></p>
+</main></div></section>
+
+<section><p class="label">6b. Looking it up, after a scan<span>Where the wait normally happens. The squares follow the existing caption.</span></p>
+<div class="phone"><header><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg><b>Add a book</b></div></header><main>
+<div class="camera"><div class="bars"></div><p class="caption caps">Code read · looking it up<span class="ink" aria-hidden="true"><i></i><i></i><i></i></span></p></div>
+<div class="field"><label class="caps">ISBN</label><div>&nbsp;</div><small>Type the 10- or 13-digit ISBN printed on the book.</small></div>
+<button>Looking it up</button><p class="link">Enter by hand</p>
+</main></div></section>
+
+<section><p class="label">6c. Looking it up, after typing<span>The squares are in the button, which already says “Looking it up”.</span></p>
+<div class="phone"><header><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg><b>Add a book</b></div></header><main>
+<div class="camera"><div class="bars"></div></div>
+<div class="field"><label class="caps">ISBN</label><div>9782070358724</div><small>Type the 10- or 13-digit ISBN printed on the book.</small></div>
+<button>Looking it up<span class="ink" aria-hidden="true"><i></i><i></i><i></i></span></button><p class="link">Enter by hand</p>
+</main></div></section>
+
+<section><p class="label">7. Not found<span>Unchanged.</span></p>
+<div class="phone"><header><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg><b>Book results</b></div></header><main>
+<p class="code num">9782070000000</p>
+<div class="none"><p class="caps">No match found</p><button>Enter by hand</button></div>
+</main></div></section>
+
+<section><p class="label">8. Lookup failed<span>The app’s usual error block, with “Try again”. Unchanged.</span></p>
+<div class="phone"><header><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg><b>Book results</b></div></header><main>
+<div class="alert" style="margin-bottom:16px"><p>Something went wrong on our side. Try again in a moment.</p><button>Try again</button></div>
+<p class="code num">9782070358724</p>
+</main></div></section>
+
+</div>
+
+<section style="margin-top:40px"><p class="label">9. Found, on a computer<span>Same layout. The summary stops at a comfortable line length.</span></p>
+<div class="wide"><header><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg><b>Book results</b></div></header><main>
+<p class="code num">9782070358724</p>
+<div class="book"><div class="cover"><div class="art" style="background:#7a1f1a">L’étoile du diable<small>Jo Nesbø</small></div></div>
+<div class="facts"><p class="title">L’étoile du diable</p><p class="authors">Jo Nesbø</p><div class="gap"></div><button class="primary">Use this</button></div></div>
+<div class="summary"><p>Oslo étouffe sous la canicule quand une jeune femme est retrouvée morte dans son appartement. Un petit diamant rouge en forme d’étoile est caché sous sa paupière. L’inspecteur Harry Hole, au bord du renvoi, reçoit l’enquête avec le collègue dont il se méfie le plus. Cinq jours plus tard, une autre femme disparaît.</p></div>
+</main></div></section>
+</body>
+</html>

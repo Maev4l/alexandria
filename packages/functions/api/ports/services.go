@@ -1,12 +1,38 @@
 package ports
 
 import (
+	"context"
+	"time"
+
 	"alexandria.isnan.eu/functions/internal/domain"
 )
 
-type BookResolver interface {
-	Resolve(code string, ch chan []domain.ResolvedBook)
+// BookOutcome says how a source ended. "Not found" and "failed" are kept apart: only
+// the first one means that the source does not know the book.
+type BookOutcome string
+
+const (
+	BookFound     BookOutcome = "found"
+	BookNotFound  BookOutcome = "not found"
+	BookFailed    BookOutcome = "failed"
+	BookCancelled BookOutcome = "cancelled"
+	BookSkipped   BookOutcome = "skipped"
+)
+
+// BookAnswer is what one source says about one book.
+type BookAnswer struct {
+	Outcome BookOutcome
+	Book    domain.BookRecord // only when found
+	Status  int               // 0 when no HTTP answer came
+	Err     error             // only when failed
+}
+
+// BookSource is one place to look a book up.
+type BookSource interface {
 	Name() string
+	// Timeout covers all the requests of a lookup, reading the answers included.
+	Timeout() time.Duration
+	Lookup(ctx context.Context, code domain.BookCode) BookAnswer
 }
 
 // VideoResolver resolves video metadata from external sources
@@ -17,7 +43,9 @@ type VideoResolver interface {
 }
 
 type Services interface {
-	ResolveBook(code string) []domain.ResolvedBook
+	// ResolveBook returns nil, nil for an unknown book, and an error matching
+	// domain.ErrUnavailable when the sources that could know it did not answer
+	ResolveBook(code string) (*domain.ResolvedBook, error)
 	// ResolveVideo resolves video metadata from title (extracted via OCR or manual input)
 	ResolveVideo(title string) []domain.ResolvedVideo
 	// ExtractTextFromImage extracts text from an image using OCR

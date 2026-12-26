@@ -20,10 +20,50 @@ This function exposes the core HTTP APIS behind and AWS API Gateway.
 
 Features:
 
-- **Book detection**: ISBN-based lookup using Google Books, Babelio, and GoodReads resolvers
+- **Book detection**: ISBN lookup giving one merged book, from the BnF catalogue, Google Books, Open Library and Amazon covers
 - **Video detection**: OCR-based title extraction (AWS Bedrock/Claude vision) + TMDB metadata lookup
 - **Search**: Fuzzy search powered by Bluge library (see `.claude/search.md`)
 - **CRUD**: Libraries, Books, Videos, Collections, lending history
+
+#### Book Lookup
+
+`POST /detections` with `type: 0` answers with zero or one book. `api/services/lookup_book.go` asks every
+source at once (`ports.BookSource`, implemented in `api/services/resolvers`) and merges the answers. Each
+source has its own time limit covering all its requests, and ends **found**, **not found** or **failed**;
+the last two are never confused.
+
+| Source | Gives | Limit |
+|---|---|---|
+| BnF catalogue (SRU, no key; asked for both ISBN forms) | title, authors, summary | 10 s |
+| Google Books | title, authors, summary, cover | 5 s |
+| Open Library | cover | 5 s |
+| Amazon (by ISBN-10, so skipped for 979 codes; undocumented address) | cover | 5 s |
+
+- A Google book with title, authors, summary and cover is returned alone and the other requests are
+  cancelled. This trades the BnF's priority for speed, and holds even when the BnF answered first, so the
+  result never depends on timing.
+- Otherwise: title and authors come from the BnF then Google (chosen separately), the summary is the
+  longest, the cover is Google's, then Open Library's, then Amazon's.
+- A book needs a title. No title with both BnF and Google "not found" is an empty list; no title with
+  either of them failed is `domain.ErrUnavailable` (502). A failed cover source only loses the cover.
+- Title and summary are cut to the limits saving a book enforces (`domain.MaxTitleBytes`,
+  `domain.MaxSummaryBytes`), so whatever the lookup returns can be saved as it is.
+- Only a Google volume that lists the ISBN is used. Its key goes in the `X-Goog-Api-Key` header, never in
+  the URL, and no request is sent without it.
+- Each lookup logs every source's result and duration. Google counts as found even when its second request
+  (the full volume) fails: only a separate warning says so. The response's `source` is for diagnosis only.
+- Babelio, Goodreads and scraping proxies are deliberately not used: Babelio refuses AWS addresses with a
+  captcha (not to be worked around), Goodreads answers with a bot check, and the proxy was slower than
+  API Gateway's 30 s limit.
+- Tests run against local stand-in servers, never the real sites.
+
+**Configuration**:
+- Google Books API key in the SSM SecureString `alexandria.google.books.api.key`; the function gets the
+  parameter's name in `GOOGLE_BOOKS_API_KEY`. Terraform grants read access but does not create the parameter.
+  Keys are read and cached by `api/services/secrets`.
+
+Cover pictures are fetched when the book is saved, directly from the source, within 10 s. Keep that limit
+above the cover sources' own: a cover shown to the reader would otherwise be lost on save, with only a log line.
 
 #### Video Detection Flow
 
@@ -46,6 +86,7 @@ inspect error text. Every post-service failure goes through `respondError`
 |---|---|
 | `domain.ErrNotFound` (and `ErrLibraryNotFound`, `ErrItemNotFound`, `ErrCollectionNotFound`, `ErrUserNotFound`, `ErrShareNotFound`, which wrap it) | 404 |
 | `domain.ErrConflict`, wrapped where raised with the reason: `fmt.Errorf("%w: already shared", domain.ErrConflict)` | 409 |
+| `domain.ErrUnavailable` (an outside source did not answer, trying again may work) | 502, body carries the handler's message |
 | anything else | 500, body carries the handler's generic message |
 
 The 404/409 bodies are fixed (`Not found.` / `Conflict.`): the web client never shows the server message.
@@ -192,7 +233,7 @@ Every request to `alexandria.isnan.eu` is logged at the CloudFront edge and deli
 
 | Issue                           | Location                                               | Impact                                                            |
 | ------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------- |
-| **Global mutable state**        | `api/services/lookup_book.go:12`, `lookup_video.go:13` | Thread safety, untestable resolvers                               |
+| **Global mutable state**        | `api/services/lookup_video.go`                         | Thread safety, untestable resolvers                               |
 | **Silent errors in unmarshal**  | `api/repositories/dynamodb/items.go:135,619`           | Data corruption risk - logs warning but uses uninitialized record |
 | **`context.TODO()` everywhere** | All DynamoDB/S3 calls                                  | No timeout propagation, requests can hang indefinitely            |
 | **Generic error messages**      | All handlers                                           | Same message for all failures makes debugging hard                |
@@ -205,7 +246,6 @@ Every request to `alexandria.isnan.eu` is logged at the CloudFront edge and deli
 | Item response building           | `items.go:520-553`, `search.go:42-75`                                  | Extract `buildItemResponse()` helper             |
 | Collection/Order normalization   | `items.go:197-205`, `288-296`, `359-367`, `432-440`                    | Extract `normalizeCollectionOrder()`             |
 | DynamoDB record → domain mapping | `items.go:253-282`, `313-340`, `616-645`                               | Extract `mapPersistenceItemToDomain()`           |
-| Resolver orchestration           | `lookup_book.go`, `lookup_video.go` (80% identical)                    | Generic `ResolveParallel[T]()` using Go generics |
 
 ### Go Best Practices
 
@@ -231,7 +271,7 @@ Every request to `alexandria.isnan.eu` is logged at the CloudFront edge and deli
 **Week 1 (Critical):**
 
 - [ ] Fix `LibrayName` → `LibraryName` typo (coordinate with frontend)
-- [ ] Refactor resolvers to inject via DI instead of global `init()`
+- [ ] Refactor the video resolvers to inject via DI instead of global `init()`
 - [ ] Extract request binding middleware
 - [ ] Propagate `context.Context` through repository layer
 
