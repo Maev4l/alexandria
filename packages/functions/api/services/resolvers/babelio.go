@@ -4,6 +4,7 @@ package resolvers
 import (
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
@@ -128,6 +129,42 @@ func randomUserAgent() string {
 	return userAgents[rand.Intn(len(userAgents))]
 }
 
+// babelioBook is the schema.org description of the book that a Babelio page embeds as JSON-LD.
+type babelioBook struct {
+	Name   string `json:"name"`
+	Image  string `json:"image"`
+	Author []struct {
+		Name string `json:"name"`
+	} `json:"author"`
+	Description string `json:"description"`
+}
+
+// parseBabelioBook returns the Book of a JSON-LD graph, or nil when the graph describes none.
+func parseBabelioBook(jsonLD string) (*babelioBook, error) {
+	// Nodes are decoded one by one: the graph mixes types, and a node of another type is free to
+	// give a field a shape that does not fit a book.
+	var doc struct {
+		Graph []json.RawMessage `json:"@graph"`
+	}
+	if err := json.Unmarshal([]byte(jsonLD), &doc); err != nil {
+		return nil, err
+	}
+	for _, node := range doc.Graph {
+		var kind struct {
+			Type string `json:"@type"`
+		}
+		if err := json.Unmarshal(node, &kind); err != nil || kind.Type != "Book" {
+			continue
+		}
+		var book babelioBook
+		if err := json.Unmarshal(node, &book); err != nil {
+			return nil, err
+		}
+		return &book, nil
+	}
+	return nil, nil
+}
+
 type babelioResolver struct {
 	client *http.Client
 	url    string
@@ -233,30 +270,12 @@ func (r *babelioResolver) Resolve(code string, ch chan []domain.ResolvedBook) {
 		}
 	})
 
-	c.OnHTML("img[itemprop='image']", func(e *colly.HTMLElement) {
-		imgSource := e.Attr("src")
-		var imageUrl string
-		if strings.HasPrefix(imgSource, "https://") || strings.HasPrefix(imgSource, "http://") {
-			imageUrl = imgSource
-		} else {
-			imageUrl = fmt.Sprintf("%s%s", r.url, e.Attr("src"))
-		}
-		resolvedBook.PictureUrl = &imageUrl
-	})
-
-	// Author selector - only match schema.org/Person (book authors), not schema.org/Thing (reviewers)
-	c.OnHTML("span[itemprop='author'][itemtype*='Person']", func(e *colly.HTMLElement) {
-		authorName := strings.TrimSpace(e.ChildText("span[itemprop='name']"))
-		if authorName != "" {
-			resolvedBook.Authors = append(resolvedBook.Authors, authorName)
-		}
-	})
-
 	// Track if we got expanded summary successfully
 	gotExpandedSummary := false
 
-	// Try to expand summary if "voir_plus_a" link exists
-	c.OnHTML("a[onclick*='voir_plus_a']", func(e *colly.HTMLElement) {
+	// The page only carries the start of a long summary; "Voir plus" fetches the rest. Matched on the
+	// script it calls, whatever the element: Babelio has already turned the link into a button.
+	c.OnHTML("[onclick*='voir_plus_a']", func(e *colly.HTMLElement) {
 		jsScript := e.Attr("onclick")
 		// Updated regex: now handles CSS selector format voir_plus_a('#d_bio', type, id)
 		re := regexp.MustCompile(`voir_plus_a\('[^']*',\s*(\d+),\s*(\d+)\)`)
@@ -307,6 +326,12 @@ func (r *babelioResolver) Resolve(code string, ch chan []domain.ResolvedBook) {
 		}
 		defer func() { _ = moreSummaryResponse.Body.Close() }()
 
+		// The body of a refusal is an error message, which must not be filed as the summary.
+		if moreSummaryResponse.StatusCode != http.StatusOK {
+			log.Warn().Str("source", "Babelio").Int("status", moreSummaryResponse.StatusCode).Msg("Failed to expand summary (will use truncated)")
+			return
+		}
+
 		reader, err := charset.NewReader(moreSummaryResponse.Body, moreSummaryResponse.Header.Get("Content-Type"))
 		if err != nil {
 			log.Warn().Str("source", "Babelio").Msgf("Failed to create charset reader: %s", err.Error())
@@ -321,22 +346,34 @@ func (r *babelioResolver) Resolve(code string, ch chan []domain.ResolvedBook) {
 		gotExpandedSummary = true
 	})
 
-	// Capture visible summary (may be truncated) - use if expand fails or not needed
-	c.OnHTML("div[itemprop='description'].livre_resume", func(e *colly.HTMLElement) {
-		if !gotExpandedSummary && resolvedBook.Summary == "" {
-			resolvedBook.Summary = cleanSummary(e.Text)
+	// The book is read from the JSON-LD rather than from the markup: it is published for search
+	// engines, so it should outlive a redesign, and it keeps the authors apart from the reviewers.
+	// Registered after the summary expansion, because colly runs handlers in that order and the
+	// (possibly truncated) description here is only the fallback.
+	c.OnHTML("script[type='application/ld+json']", func(e *colly.HTMLElement) {
+		book, err := parseBabelioBook(e.Text)
+		if err != nil {
+			log.Warn().Str("source", "Babelio").Str("isbn", code).Msgf("Could not parse JSON-LD: %s", err.Error())
+			return
 		}
-	})
-
-	// Fallback: original .livre_resume selector
-	c.OnHTML(".livre_resume", func(e *colly.HTMLElement) {
-		if !gotExpandedSummary && resolvedBook.Summary == "" {
-			resolvedBook.Summary = cleanSummary(e.Text)
+		if book == nil {
+			return
 		}
-	})
-
-	c.OnHTML("h1[itemprop='name']", func(e *colly.HTMLElement) {
-		resolvedBook.Title = strings.TrimSpace(e.ChildText("a"))
+		resolvedBook.Title = strings.TrimSpace(book.Name)
+		for _, author := range book.Author {
+			if name := strings.TrimSpace(author.Name); name != "" {
+				resolvedBook.Authors = append(resolvedBook.Authors, name)
+			}
+		}
+		if imageUrl := book.Image; imageUrl != "" {
+			if !strings.HasPrefix(imageUrl, "https://") && !strings.HasPrefix(imageUrl, "http://") {
+				imageUrl = r.url + imageUrl
+			}
+			resolvedBook.PictureUrl = &imageUrl
+		}
+		if !gotExpandedSummary {
+			resolvedBook.Summary = cleanSummary(book.Description)
+		}
 	})
 
 	err := c.Visit(isbnUrl)
