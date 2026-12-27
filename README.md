@@ -4,7 +4,7 @@ Application which manages personal libraries.
 
 ## Design
 
-![Design](./documentation/architecture.jpg)
+![Design](./docs/architecture/architecture.png)
 
 ## Backend integration tests
 

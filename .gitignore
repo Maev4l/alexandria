@@ -63,7 +63,7 @@ dist/
 # prefix every screenshot filename with `.playwright-mcp/`; the net below is because a
 # convention is not a mechanism.
 .playwright-mcp/
-# Stray renders at the repo root. Real image assets live under documentation/ or docs/,
+# Stray renders at the repo root. Real image assets live under docs/,
 # so a PNG here is always an accident.
 /*.png
 

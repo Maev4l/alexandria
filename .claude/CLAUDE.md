@@ -26,7 +26,7 @@ and together they weigh ~260 KB. Read the one the task touches, and only the sec
 | Authentication (Cognito, Google OAuth, linking, approval) | `.claude/authn-scheme.md` |
 | Search | `.claude/search.md` |
 | Admin CLI | `.claude/cli.md` |
-| Architecture diagram | `documentation/architecture.jpg` (or `.drawio`) |
+| Architecture diagram | `docs/architecture/architecture.reladraw` (`architecture.png` beside it is its export for the README: export again after a change) |
 
 Front-end work on v3 also picks up `packages/web-client-v3/CLAUDE.md`, which maps those two
 documents section by section.

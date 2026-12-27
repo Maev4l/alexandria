@@ -171,7 +171,7 @@ minutes, refresh tokens 365 days.
 ## Evidence on Hand
 
 - **API contract:** `packages/functions/api/openapi.yaml` — authoritative and complete.
-- **Architecture:** `documentation/architecture.jpg` / `.drawio`.
+- **Architecture:** `docs/architecture/architecture.png`, exported from `architecture.reladraw` beside it.
 - **Real content:** the owner's actual collection. Item titles, summaries and metadata are
   **mixed English and French** — typography, line-breaking, and alphabetical grouping must
   handle French diacritics correctly.
