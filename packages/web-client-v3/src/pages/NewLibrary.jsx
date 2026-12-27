@@ -5,6 +5,7 @@ import Field from '@/components/imprint/Field.jsx';
 import PlateButton from '@/components/imprint/PlateButton.jsx';
 import { librariesApi } from '@/api';
 import { useLibraries } from '@/state/LibrariesContext.jsx';
+import { useLeaveFor } from '@/lib/useLeaveFor.js';
 
 const NAME_MAX = 20;
 const DESCRIPTION_MAX = 100;
@@ -16,6 +17,7 @@ const NewLibrary = () => {
   const [isBusy, setIsBusy] = useState(false);
   const { refresh } = useLibraries();
   const navigate = useNavigate();
+  const leaveFor = useLeaveFor();
 
   const onSubmit = async (event) => {
     event.preventDefault();
@@ -24,7 +26,7 @@ const NewLibrary = () => {
     try {
       await librariesApi.create({ name, description });
       await refresh();
-      navigate('/libraries');
+      leaveFor('/libraries');
     } catch (err) {
       setError(err.message);
     } finally {

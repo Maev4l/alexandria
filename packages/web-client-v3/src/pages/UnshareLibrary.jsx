@@ -5,6 +5,7 @@ import PlateButton from '@/components/imprint/PlateButton.jsx';
 import { Check } from '@/components/icons';
 import { librariesApi } from '@/api';
 import { useLibraries } from '@/state/LibrariesContext.jsx';
+import { useLeaveFor } from '@/lib/useLeaveFor.js';
 
 // The API takes 1-10 emails per request.
 const MAX_PER_REQUEST = 10;
@@ -20,6 +21,7 @@ const UnshareLibrary = () => {
   // and delete confirms in place. This used to fire on the first tap.
   const [isConfirming, setIsConfirming] = useState(false);
   const navigate = useNavigate();
+  const leaveFor = useLeaveFor();
 
   const recipients = library?.sharedTo ?? [];
   const tooMany = selected.length > MAX_PER_REQUEST;
@@ -37,7 +39,7 @@ const UnshareLibrary = () => {
     try {
       await librariesApi.unshare(libraryId, selected);
       await refresh();
-      navigate('/libraries');
+      leaveFor('/libraries');
     } catch (err) {
       setError(
         `${err.message} These readers may still have access: ${selected.join(', ')}. Check the list and try again.`,

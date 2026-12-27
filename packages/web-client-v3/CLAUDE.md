@@ -44,6 +44,7 @@ disagree, the section wins and this line gets fixed. `D` = `DESIGN.md`, `U` = `.
 - Mutations return empty bodies: re-read the item, and patch by **replacement, never merge**. (U §6)
 - Shared libraries: actions are absent, not disabled. Every long-press has a visible duplicate (Row Actions). (U §2, D §5)
 - Add-flow identifying inputs (`?isbn=`, `?title=`, `?collectionId=`) travel in the query, not `location.state`. (U §3, §4)
+- A screen that has finished its job leaves through `useLeaveFor`, never a pushed `navigate`; whoever opens it passes `openedFrom: pathname` in `location.state`, except the manual-entry forms, whose destination is always new. (U §3)
 - A book miss is an empty `detectedBooks`; a film miss is "no candidate without an error". An errored film candidate renders as a note, never as a titled candidate. (U §4 AddBook, BookDetectionResults)
 - Errors are inline with `role="alert"`; toasts are for confirmations only; destructive actions confirm in place. Never render `data.message`; branch on status codes, never on prose. (U §7, D §6)
 - Every authenticated screen has `<main>` and an `<h1>`; a built screen's header carries its own name, not the wordmark. (U §2, §7, `routeLandmarks.test.jsx`)

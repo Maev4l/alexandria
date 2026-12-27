@@ -5,6 +5,7 @@ import Field from '@/components/imprint/Field.jsx';
 import PlateButton from '@/components/imprint/PlateButton.jsx';
 import { librariesApi } from '@/api';
 import { useLibraries } from '@/state/LibrariesContext.jsx';
+import { useLeaveFor } from '@/lib/useLeaveFor.js';
 
 const NAME_MAX = 20;
 const DESCRIPTION_MAX = 100;
@@ -18,6 +19,7 @@ const EditLibrary = () => {
   const [error, setError] = useState(null);
   const [isBusy, setIsBusy] = useState(false);
   const navigate = useNavigate();
+  const leaveFor = useLeaveFor();
 
   // The list may still be loading on a cold deep link, so seed once it arrives.
   useEffect(() => {
@@ -35,7 +37,7 @@ const EditLibrary = () => {
       // A rename propagates to items through a stream, so the list is re-read rather than
       // patched: what comes back is what the server actually holds.
       await refresh();
-      navigate('/libraries');
+      leaveFor('/libraries');
     } catch (err) {
       setError(err.message);
     } finally {

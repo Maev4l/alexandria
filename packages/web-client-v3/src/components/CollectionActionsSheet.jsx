@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Sheet from '@/components/imprint/Sheet.jsx';
 import PlateButton from '@/components/imprint/PlateButton.jsx';
 import AddItemSheet from '@/components/AddItemSheet.jsx';
@@ -11,6 +11,8 @@ const CollectionActionsSheet = ({ board, libraryId, open, onClose, onChanged }) 
   const [error, setError] = useState(null);
   const [isBusy, setIsBusy] = useState(false);
   const navigate = useNavigate();
+  // Handed to the screens opened from here, so they can step back once done — see useLeaveFor.js.
+  const { pathname } = useLocation();
   const { confirm } = useToast();
 
   // "Add an item" swaps the WHOLE sheet for AddItemSheet rather than reimplementing its
@@ -67,7 +69,9 @@ const CollectionActionsSheet = ({ board, libraryId, open, onClose, onChanged }) 
           <PlateButton
             variant="secondary"
             onClick={() =>
-              navigate(`/libraries/${libraryId}/collections/${board.id}/edit`)
+              navigate(`/libraries/${libraryId}/collections/${board.id}/edit`, {
+                state: { openedFrom: pathname },
+              })
             }
           >
             Edit

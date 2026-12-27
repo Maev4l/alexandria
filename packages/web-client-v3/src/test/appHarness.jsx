@@ -11,12 +11,15 @@ import { handleMockRequest } from '../../tools/mock-api.js';
 // routeLandmarks.test.jsx ("does every route render one <main> and one <h1>?"). Both press the
 // REAL, wired route table (`@/routes.jsx`) rather than a hand-picked stand-in, so the machinery
 // for mounting it lives here once instead of being retyped — and drifting — in each file.
-export const renderApp = (initialPath) =>
+// `probe` is rendered inside the router, beside the app, for a guard that has to drive or read the
+// history itself: the phone's own back gesture has no control on screen to press.
+export const renderApp = (initialPath, probe = null) =>
   render(
     <MemoryRouter initialEntries={[initialPath]}>
       <LibrariesProvider>
         <ToastProvider>
           <AppRoutes />
+          {probe}
         </ToastProvider>
       </LibrariesProvider>
     </MemoryRouter>,

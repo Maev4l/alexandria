@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Sheet from '@/components/imprint/Sheet.jsx';
 import PlateButton from '@/components/imprint/PlateButton.jsx';
 
@@ -26,6 +26,8 @@ import PlateButton from '@/components/imprint/PlateButton.jsx';
 // repaired for — so that caller supplies `onBack` and gets one back to its own menu.
 const AddItemSheet = ({ open, onClose, libraryId, collection, onBack }) => {
   const navigate = useNavigate();
+  // Handed to the screens opened from here, so they can step back once done — see useLeaveFor.js.
+  const { pathname } = useLocation();
   const query = collection ? `?collectionId=${encodeURIComponent(collection.id)}` : '';
 
   return (
@@ -45,7 +47,9 @@ const AddItemSheet = ({ open, onClose, libraryId, collection, onBack }) => {
         {!collection && (
           <PlateButton
             variant="secondary"
-            onClick={() => navigate(`/libraries/${libraryId}/collections/new`)}
+            onClick={() =>
+              navigate(`/libraries/${libraryId}/collections/new`, { state: { openedFrom: pathname } })
+            }
           >
             New collection
           </PlateButton>

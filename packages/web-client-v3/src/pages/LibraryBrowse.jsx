@@ -13,6 +13,7 @@ import SharedRibbon from '@/components/imprint/SharedRibbon.jsx';
 import { Plus } from '@/components/icons';
 import { useLibraries } from '@/state/LibrariesContext.jsx';
 import { useStream } from '@/state/StreamContext.jsx';
+import { usePendingPlace, usePlace } from '@/lib/browsePlace.js';
 
 const COLLECTION = 2;
 
@@ -45,13 +46,26 @@ const LibraryBrowse = () => {
   const canModify = canAct(libraryId);
   const isReadOnly = !canModify;
   const provenanceKnown = Boolean(library?.sharedFrom);
-  const { runs, isLoading, isAppending, isComplete, error, loadMore, refresh, patchItem, dropItem } =
-    useStream(libraryId);
+  const pendingPlace = usePendingPlace();
+  const {
+    runs,
+    isLoading,
+    isAppending,
+    isComplete,
+    error,
+    pageCount,
+    loadMore,
+    refresh,
+    patchItem,
+    dropItem,
+  } = useStream(libraryId, { initialPageCount: pendingPlace.current?.pageCount });
   const [isAdding, setIsAdding] = useState(false);
   const [actionsFor, setActionsFor] = useState(null);
   const [boardActionsFor, setBoardActionsFor] = useState(null);
   const sentinel = useRef(null);
   const scroller = useRef(null);
+
+  usePlace(pendingPlace, scroller, { isReady: !isLoading && !error, pageCount });
 
   // Pagination stays invisible: the reader's sense of position comes from the index letters,
   // not from page boundaries.

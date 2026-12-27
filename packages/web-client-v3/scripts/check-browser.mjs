@@ -93,6 +93,8 @@ const rgbToHex = (rgb) => {
   return `#${[r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
 };
 
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
 const channelToHex = (c) => Math.max(0, Math.min(255, Math.round(c))).toString(16).padStart(2, '0');
 
 const diff = async (a, b) => {
@@ -3716,6 +3718,85 @@ try {
       stuck.after <= stuck.before + 1,
       'search: the field did not travel down the page as the list scrolled',
       `top ${stuck.before.toFixed(1)} -> ${stuck.after.toFixed(1)}`,
+    );
+  }
+
+  // ---- Back from an item returns the reader to their place in the list ----
+  // jsdom stores whatever `scrollTop` it is given. A real engine clamps it to the content on
+  // screen, so only here does restoring too early, or with too few pages, land short.
+  console.log('back from an item returns to the same place in the list');
+  {
+    const offset = () =>
+      page.evaluate(() => document.querySelector('[data-stream-scroller]')?.scrollTop ?? null);
+    const pressButton = (name) =>
+      page.evaluate((label) => {
+        const button = [...document.querySelectorAll('button')].find(
+          (b) => b.getAttribute('aria-label') === label || b.textContent.trim() === label,
+        );
+        button.click();
+      }, name);
+
+    await page.setViewport({ width: 390, height: 667, deviceScaleFactor: 2 });
+    await page.goto(`${BASE}/libraries/lib-huge`, { waitUntil: 'networkidle0' });
+    await page.waitForSelector('[data-stream-scroller] a[href*="/items/"]', { timeout: 10_000 });
+    const onePage = await page.evaluate(
+      () => document.querySelector('[data-stream-scroller]').scrollHeight,
+    );
+    for (let i = 0; i < 3; i += 1) {
+      await page.evaluate(() => {
+        const region = document.querySelector('[data-stream-scroller]');
+        region.scrollTop = region.scrollHeight;
+      });
+      await pause(400);
+    }
+    const left = await offset();
+    // Dispatched rather than aimed: a pointer click would first scroll the row into view.
+    await page.evaluate(() => {
+      const region = document.querySelector('[data-stream-scroller]').getBoundingClientRect();
+      [...document.querySelectorAll('[data-stream-scroller] a[href*="/items/"]')]
+        .find((a) => a.getBoundingClientRect().top > region.top)
+        .click();
+    });
+    await page.waitForFunction(() => !document.querySelector('[data-stream-scroller]'));
+    await pause(400);
+    await pressButton('Back');
+    await page.waitForSelector('[data-stream-scroller] a[href*="/items/"]', { timeout: 10_000 });
+    await pause(400);
+    const returned = await offset();
+    record(
+      left > onePage,
+      'browse: the reader left from beyond the first page, so this is not vacuous',
+      `left at ${left}px, one page is ${onePage}px tall`,
+    );
+    record(
+      Math.abs(returned - left) < 1,
+      'browse: Back from an item restores the scroll offset',
+      `left at ${left}px, returned to ${returned}px`,
+    );
+
+    // The same through an edit, whose actions sheet freezes the scroll region while it is open.
+    await page.goto(`${BASE}/libraries/lib-fiction`, { waitUntil: 'networkidle0' });
+    await page.waitForSelector('[aria-label="Actions for Le Grand Sommeil"]', { timeout: 10_000 });
+    await page.evaluate(() => {
+      document.querySelector('[data-stream-scroller]').scrollTop = 250;
+    });
+    await pressButton('Actions for Le Grand Sommeil');
+    await pause(400);
+    await pressButton('Edit');
+    await page.waitForSelector('form', { timeout: 10_000 });
+    await pressButton('Save changes');
+    await page.waitForFunction(() => window.location.pathname.endsWith('/items/item-lent'));
+    await pause(400);
+    await pressButton('Back');
+    await pause(800);
+    const afterEdit = await page.evaluate(() => ({
+      path: window.location.pathname,
+      top: document.querySelector('[data-stream-scroller]')?.scrollTop ?? null,
+    }));
+    record(
+      afterEdit.path === '/libraries/lib-fiction' && Math.abs(afterEdit.top - 250) < 1,
+      'browse: edit, save, then Back lands on the list at the same offset',
+      `on ${afterEdit.path} at ${afterEdit.top}px`,
     );
   }
 

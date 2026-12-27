@@ -4,6 +4,7 @@ import AppHeader from '@/components/AppHeader.jsx';
 import Field from '@/components/imprint/Field.jsx';
 import PlateButton from '@/components/imprint/PlateButton.jsx';
 import { collectionsApi } from '@/api';
+import { useLeaveFor } from '@/lib/useLeaveFor.js';
 
 const NAME_MAX = 100;
 const DESCRIPTION_MAX = 500;
@@ -16,6 +17,7 @@ const NewCollection = () => {
   const [error, setError] = useState(null);
   const [isBusy, setIsBusy] = useState(false);
   const navigate = useNavigate();
+  const leaveFor = useLeaveFor();
 
   const onSubmit = async (event) => {
     event.preventDefault();
@@ -24,7 +26,7 @@ const NewCollection = () => {
     setIsBusy(true);
     try {
       await collectionsApi.create(libraryId, { name, description });
-      navigate(`/libraries/${libraryId}`);
+      leaveFor(`/libraries/${libraryId}`);
     } catch (err) {
       // A duplicate name is a fact about the field, so it belongs on the field — not in a
       // page-level alert the reader has to map back to an input themselves. 409 is this API's

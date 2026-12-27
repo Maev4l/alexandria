@@ -5,7 +5,11 @@ import { appendPage, toLetterRuns } from '@/lib/stream';
 
 // A per-library paged stream. Pages append in the SERVER's order and are never re-sorted:
 // the client's only job is to derive bucket labels.
-export const useStream = (libraryId) => {
+//
+// `initialPageCount` is how many pages the FIRST load fetches, for a reader returning to a list
+// they had already scrolled into. They land in one commit: rows appearing page by page would leave
+// nothing at the reader's offset to scroll back to until the last one arrived.
+export const useStream = (libraryId, { initialPageCount = 1 } = {}) => {
   const [entries, setEntries] = useState([]);
   const [nextToken, setNextToken] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -14,17 +18,33 @@ export const useStream = (libraryId) => {
   const [error, setError] = useState(null);
   // Guards against a scroll event firing loadMore twice before the first request settles.
   const inFlight = useRef(false);
+  // How deep the stream on screen is. A ref: nothing renders it, it is only read on leaving.
+  const pageCount = useRef(0);
+  // A ref, so a changed value never refetches the stream. Spent by the first load that SUCCEEDS: a
+  // failed one leaves it for the retry, which would otherwise reload one page and lose the place.
+  const firstLoadPages = useRef(initialPageCount);
 
   const load = useCallback(
-    async (token) => {
+    async (token, count = 1) => {
       if (inFlight.current) return;
       inFlight.current = true;
       setError(null);
       try {
-        const page = await itemsApi.list(libraryId, { nextToken: token });
-        setEntries((current) => appendPage(token ? current : [], page?.items ?? []));
-        setNextToken(page?.nextToken ?? null);
-        setIsComplete(!page?.nextToken);
+        const pages = [];
+        let cursor = token;
+        // One after the other, because each page's token comes from the one before it.
+        do {
+          const page = await itemsApi.list(libraryId, { nextToken: cursor });
+          pages.push(page?.items ?? []);
+          cursor = page?.nextToken ?? null;
+        } while (cursor && pages.length < count);
+        firstLoadPages.current = 1;
+        pageCount.current = (token ? pageCount.current : 0) + pages.length;
+        setEntries((current) =>
+          pages.reduce((stream, items) => appendPage(stream, items), token ? current : []),
+        );
+        setNextToken(cursor);
+        setIsComplete(!cursor);
       } catch (err) {
         setError(err.message);
       } finally {
@@ -41,7 +61,7 @@ export const useStream = (libraryId) => {
     setNextToken(null);
     setIsComplete(false);
     setIsLoading(true);
-    load(null);
+    load(null, firstLoadPages.current);
   }, [load]);
 
   const loadMore = useCallback(() => {
@@ -52,7 +72,7 @@ export const useStream = (libraryId) => {
 
   const refresh = useCallback(() => {
     setIsLoading(true);
-    return load(null);
+    return load(null, firstLoadPages.current);
   }, [load]);
 
   const COLLECTION = 2;
@@ -103,6 +123,7 @@ export const useStream = (libraryId) => {
     isAppending,
     isComplete,
     error,
+    pageCount,
     loadMore,
     refresh,
     patchItem,

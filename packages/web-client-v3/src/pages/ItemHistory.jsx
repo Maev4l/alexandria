@@ -7,6 +7,7 @@ import Sheet from '@/components/imprint/Sheet.jsx';
 import { eventsApi, itemsApi } from '@/api';
 import { pairLoanEvents } from '@/lib/loans';
 import { RETURN_FIRST } from '@/lib/conflictCopy.js';
+import { useLeaveFor } from '@/lib/useLeaveFor.js';
 import { useLibraries } from '@/state/LibrariesContext.jsx';
 import { useToast } from '@/state/ToastContext.jsx';
 
@@ -20,6 +21,7 @@ const PAGE_LIMIT = 50;
 const ItemHistory = () => {
   const { libraryId, itemId } = useParams();
   const navigate = useNavigate();
+  const leaveFor = useLeaveFor();
   const { canAct, byId, error: librariesError, refresh: refreshLibraries } = useLibraries();
   // Same gate item detail uses: absence of knowledge is not permission, so clearing stays
   // absent until the library is positively known to be owned, not merely "not yet shared".
@@ -99,7 +101,7 @@ const ItemHistory = () => {
     try {
       await eventsApi.clear(libraryId, itemId);
       confirm('History cleared');
-      navigate(`/libraries/${libraryId}/items/${itemId}`);
+      leaveFor(`/libraries/${libraryId}/items/${itemId}`);
     } catch (err) {
       // Stays open: the reader already committed once, and dropping back to the single "Clear
       // the record" button would make them confirm twice for one failed attempt — the same

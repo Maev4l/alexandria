@@ -4,6 +4,7 @@ import AppHeader from '@/components/AppHeader.jsx';
 import ItemForm from '@/components/ItemForm.jsx';
 import { collectionsApi, itemsApi } from '@/api';
 import { seedFromAddFlowState } from '@/lib/addFlowState.js';
+import { useLeaveFor } from '@/lib/useLeaveFor.js';
 
 const FILM = 1;
 
@@ -15,6 +16,7 @@ const FILM = 1;
 const NewVideo = () => {
   const { libraryId } = useParams();
   const navigate = useNavigate();
+  const leaveFor = useLeaveFor();
   const location = useLocation();
   const [collections, setCollections] = useState([]);
 
@@ -35,7 +37,8 @@ const NewVideo = () => {
 
   const onSubmit = async (payload) => {
     const created = await itemsApi.createVideo(libraryId, payload);
-    navigate(`/libraries/${libraryId}/items/${created.id}`);
+    // Left in history, the submitted form would invite filing the same item twice.
+    leaveFor(`/libraries/${libraryId}/items/${created.id}`);
   };
 
   return (

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/cn';
 import VolumeFrame from '@/components/imprint/VolumeFrame.jsx';
 import PlateLine from '@/components/imprint/PlateLine.jsx';
@@ -14,6 +14,8 @@ import useLongPress from '@/lib/useLongPress.js';
 // parallel row would drift from this one the first time any of them moved.
 const ItemRow = ({ item, libraryId, onActions, marks, className }) => {
   const longPress = useLongPress(onActions ? () => onActions(item) : undefined);
+  // Handed to the screens opened from here, so they can step back once done — see useLeaveFor.js.
+  const { pathname } = useLocation();
 
   return (
     // row-skip is applied HERE and nowhere above: containment on an ancestor of a sticky
@@ -27,6 +29,7 @@ const ItemRow = ({ item, libraryId, onActions, marks, className }) => {
       <div className="flex items-start gap-4 p-4">
         <Link
           to={`/libraries/${libraryId}/items/${item.id}`}
+          state={{ openedFrom: pathname }}
           className="flex min-w-0 flex-1 items-start gap-4"
           {...longPress}
         >

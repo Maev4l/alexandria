@@ -4,6 +4,7 @@ import AppHeader from '@/components/AppHeader.jsx';
 import Field from '@/components/imprint/Field.jsx';
 import PlateButton from '@/components/imprint/PlateButton.jsx';
 import { collectionsApi } from '@/api';
+import { useLeaveFor } from '@/lib/useLeaveFor.js';
 
 const NAME_MAX = 100;
 const DESCRIPTION_MAX = 500;
@@ -17,6 +18,7 @@ const EditCollection = () => {
   const [status, setStatus] = useState('loading');
   const [isBusy, setIsBusy] = useState(false);
   const navigate = useNavigate();
+  const leaveFor = useLeaveFor();
 
   // The collection endpoint returns a HEADER only — name, description, itemCount — never its
   // members. That is exactly enough for this screen, which is why editing a collection works
@@ -48,7 +50,7 @@ const EditCollection = () => {
       await collectionsApi.update(libraryId, collectionId, { name, description });
       // A rename propagates to member items through a stream, so the stream is re-read on
       // arrival rather than patched here.
-      navigate(`/libraries/${libraryId}`);
+      leaveFor(`/libraries/${libraryId}`);
     } catch (err) {
       // 409 is this API's only status for a duplicate collection name (handlers/collections.go);
       // see the identical comment in NewCollection.jsx for why the status is matched rather than

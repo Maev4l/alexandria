@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Sheet from '@/components/imprint/Sheet.jsx';
 import Field from '@/components/imprint/Field.jsx';
 import PlateButton from '@/components/imprint/PlateButton.jsx';
@@ -15,6 +15,8 @@ const ItemActionsSheet = ({ item, libraryId, open, onClose, onChanged, onDeleted
   const [error, setError] = useState(null);
   const [isBusy, setIsBusy] = useState(false);
   const navigate = useNavigate();
+  // Handed to the screens opened from here, so they can step back once done — see useLeaveFor.js.
+  const { pathname } = useLocation();
   const { confirm } = useToast();
 
   const run = async (action, confirmation, after = onChanged) => {
@@ -71,7 +73,7 @@ const ItemActionsSheet = ({ item, libraryId, open, onClose, onChanged, onDeleted
             // makes that screen re-derive a fact this one already has.
             onClick={() =>
               navigate(`/libraries/${libraryId}/items/${item.id}/edit`, {
-                state: { type: item.type },
+                state: { type: item.type, openedFrom: pathname },
               })
             }
           >

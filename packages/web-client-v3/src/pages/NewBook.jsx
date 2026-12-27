@@ -4,6 +4,7 @@ import AppHeader from '@/components/AppHeader.jsx';
 import ItemForm from '@/components/ItemForm.jsx';
 import { collectionsApi, itemsApi } from '@/api';
 import { seedFromAddFlowState } from '@/lib/addFlowState.js';
+import { useLeaveFor } from '@/lib/useLeaveFor.js';
 
 const BOOK = 0;
 
@@ -17,6 +18,7 @@ const BOOK = 0;
 const NewBook = () => {
   const { libraryId } = useParams();
   const navigate = useNavigate();
+  const leaveFor = useLeaveFor();
   const location = useLocation();
   const [collections, setCollections] = useState([]);
 
@@ -37,7 +39,8 @@ const NewBook = () => {
 
   const onSubmit = async (payload) => {
     const created = await itemsApi.createBook(libraryId, payload);
-    navigate(`/libraries/${libraryId}/items/${created.id}`);
+    // Left in history, the submitted form would invite filing the same item twice.
+    leaveFor(`/libraries/${libraryId}/items/${created.id}`);
   };
 
   return (

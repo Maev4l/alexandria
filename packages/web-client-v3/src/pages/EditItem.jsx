@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import AppHeader from '@/components/AppHeader.jsx';
 import ItemForm from '@/components/ItemForm.jsx';
 import { collectionsApi, itemsApi } from '@/api';
+import { useLeaveFor } from '@/lib/useLeaveFor.js';
 
 const FILM = 1;
 
@@ -20,6 +21,7 @@ const EditItem = () => {
   // recoverable, and this is recoverable by definition, from the request we make anyway.
   const { state: openerState } = useLocation();
   const hintedType = openerState?.type;
+  const leaveFor = useLeaveFor();
   const [item, setItem] = useState(null);
   const [collections, setCollections] = useState([]);
   const [status, setStatus] = useState('loading');
@@ -55,7 +57,7 @@ const EditItem = () => {
     // is to fail loudly, in place on this form, rather than navigate on a write that silently
     // did not take.
     await itemsApi.get(libraryId, itemId);
-    navigate(`/libraries/${libraryId}/items/${itemId}`);
+    leaveFor(`/libraries/${libraryId}/items/${itemId}`);
   };
 
   if (status === 'missing' || status === 'error') {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import AppHeader from '@/components/AppHeader.jsx';
 import VolumeFrame from '@/components/imprint/VolumeFrame.jsx';
 import DetailMarks from '@/components/imprint/DetailMarks.jsx';
@@ -13,6 +13,7 @@ import { pairLoanEvents } from '@/lib/loans';
 import { ITEM_CHANGED } from '@/lib/conflictCopy.js';
 import { useLibraries } from '@/state/LibrariesContext.jsx';
 import { useToast } from '@/state/ToastContext.jsx';
+import { useLeaveFor } from '@/lib/useLeaveFor.js';
 
 const FILM = 1;
 const LEDGER_PREVIEW = 3;
@@ -82,6 +83,8 @@ const DetailLine = ({ item }) => {
 const ItemDetail = () => {
   const { libraryId, itemId } = useParams();
   const navigate = useNavigate();
+  const leaveFor = useLeaveFor();
+  const { pathname } = useLocation();
   const { canAct, byId, error: librariesError, refresh: refreshLibraries } = useLibraries();
   // Absence of knowledge is not permission: until the library is confirmed as owned, actions
   // stay absent rather than briefly appearing before a slow /libraries fetch resolves.
@@ -281,7 +284,7 @@ const ItemDetail = () => {
       await itemsApi.remove(libraryId, itemId);
       confirm(`${item.title} deleted`);
       // Nothing is left to re-read: the item is gone, so return to the library it came from.
-      navigate(`/libraries/${libraryId}`);
+      leaveFor(`/libraries/${libraryId}`);
     } catch (err) {
       // Stays confirming: the reader already committed to deleting, and dropping back to the
       // single "Delete" button would make them confirm twice for one failed attempt.
@@ -488,6 +491,8 @@ const ItemDetail = () => {
                   to advertise from the preview. */}
               <Link
                 to={`/libraries/${libraryId}/items/${itemId}/history`}
+                // Lets it step back here once the record is cleared — see useLeaveFor.js.
+                state={{ openedFrom: pathname }}
                 // 48px floor (P1 #4): a standalone navigational control (not a prose link —
                 // WCAG 2.5.5's inline-text exemption does not apply), whose text alone stood
                 // 15.4px tall. Same `::before` hit-box as DetailMarks' "In" link, chosen here
@@ -613,9 +618,10 @@ const ItemDetail = () => {
                       variant="secondary"
                       // Same as ItemActionsSheet: hand the type over, so the edit screen names
                       // itself immediately rather than guessing and correcting.
+                      // `openedFrom` lets it step back here once saved — see useLeaveFor.js.
                       onClick={() =>
                         navigate(`/libraries/${libraryId}/items/${itemId}/edit`, {
-                          state: { type: item.type },
+                          state: { type: item.type, openedFrom: pathname },
                         })
                       }
                     >

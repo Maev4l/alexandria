@@ -147,6 +147,27 @@ under `/items/:itemId`, because the endpoint returns either shape from one path.
 Sheets, which are not routes: AddItemSheet (Book / Film), LibraryActionsSheet, ItemActionsSheet,
 CollectionActionsSheet, the inline Share form, and all confirmations.
 
+### Leaving a finished screen
+
+**A screen that has done its one job never stays in history.** A saved form, a deleted item or a cleared
+record left behind its destination makes Back reopen it, and the phone's own back gesture shows this even
+where the header's Back has a fixed destination. `src/lib/useLeaveFor.js` owns the rule, and every such
+screen leaves through it: EditItem, NewBook, NewVideo, ItemHistory (clear), item detail (delete),
+NewCollection, EditCollection, NewLibrary, EditLibrary, UnshareLibrary.
+
+**Whoever opens one of these screens passes its own path as `openedFrom` in `location.state`** (not `from`,
+which belongs to the login redirect). When it is also the destination, leaving is a step back, to the very
+entry the reader left and the place it remembers. Otherwise the destination replaces the screen and inherits
+`openedFrom`, so an item edited from its row and then deleted still finds its list. Without one (a cold deep
+link) it is a plain replace: the only loss is the remembered place. NewBook and NewVideo are opened without
+one, because their destination is a new item and can never be the screen behind. An item deleted after being
+opened from search lands on its library's list, with search behind it.
+
+**A reader who leaves while the write is pending is not moved when it completes.** Back stays live during
+the request, so the hook acts only while its own entry is still the one on screen.
+
+The add flow's results screens are the exception: they replace themselves with the capture screen (§4).
+
 ### `AddFlowLayout` — the layout route
 
 `src/components/AddFlowLayout.jsx`, wired in `src/routes.jsx`, wraps the four add-flow routes
@@ -258,6 +279,17 @@ in the screen's existing alert, and re-read the item through the screen's own pa
 (`onChanged` / `onLent` / `load()`). Clear the record (item history) answers 409 with
 `Mark this item returned before clearing its record.` (the backend never clears the history of a
 lent item, so retrying cannot succeed) and also re-reads via `load()`. Other statuses keep `err.message`.
+
+**A step back in history restores the reader's place; opening the library afresh starts at the top.**
+Leaving the list unmounts its stream, so `src/lib/browsePlace.js` (shared with the libraries root)
+remembers the number of pages open and the scroll offset, keyed by **history entry** (`location.key`) and
+in memory only. A header Back with a fixed destination, such as this screen's own and the capture
+screens', is a new entry and therefore opens its list at the top. On return `useStream` refetches that many
+pages, commits them together, and the offset is set before paint; if a page fails, the place is kept and
+`Try again` restores it. **The rows themselves are never cached:** the usual reason to come back is an
+edit, which can re-file an item, and only the server knows the new order. Cost accepted: one sequential
+request per page that was open.
+
 **States:** loading; empty; end-of-list; error; pull-to-refresh; infinite scroll appending pages at 30.
 **API:** `GET /libraries/{libraryId}/items?limit=&nextToken=` (limit ≤50);
 `GET /libraries/{libraryId}/collections`.
@@ -371,6 +403,9 @@ every such case.
 Full forms honouring the API's limits: title ≤100, summary ≤4000, authors; or directors ≤100 each, cast,
 `releaseYear` 1800–2100, `duration` 0–1000 minutes, `tmdbId`.
 
+**Saving replaces the form with the new item's detail screen**, so Back reaches the screen the form was
+opened from (capture, or the results that had no match), never a spent form that would file the item twice.
+
 **The collection pre-selection travels in `?collectionId=` here too — the query wins everywhere.** When
 `Enter by hand` is reached from a collection board, the form seeds its picker from the query, not from
 `location.state`, or a cold load silently resumes filing **standalone**. The counter-argument — that on a
@@ -445,6 +480,9 @@ not a spinner that never resolves.
 ### EditItem — `/libraries/:libraryId/items/:itemId/edit`
 Pre-filled; the same form bodies as New. Because `PUT` returns an empty body, the item is **re-read**
 after saving, and the row is **replaced, never merged** (§6).
+
+**Saving lands on item detail and leaves no edit form in history**, so Back from there returns to the
+list or the search the reader came from (§3, *Leaving a finished screen*).
 **API:** `PUT /libraries/{libraryId}/books|videos/{id}`, then `GET .../items/{itemId}`.
 
 **The header names the type from the first frame, and the type travels in `location.state`.** The
@@ -496,7 +534,8 @@ than word the question better. And **check which case a gate excludes, not only 
 
 ### ItemHistory — `/libraries/:libraryId/items/:itemId/history`
 Paginated events as Ledger Rows on a checkout card, paired client-side into loans. An open loan is
-stamped. Clearing the history confirms in a sheet and states that it removes the whole record.
+stamped. Clearing the history confirms in a sheet and states that it removes the whole record, then
+returns to detail without staying in history (§3).
 **API:** `GET|DELETE /libraries/{libraryId}/items/{itemId}/events`.
 
 ### Search — `/search`
@@ -860,6 +899,7 @@ it**; the interval between writing one and breaking it can be a single commit.
 | Caps manifest in `check-browser.mjs` | Size, weight and tracking per published caps role |
 | Native-chrome pixel check | No platform-drawn control chrome. Samples the **rendered** field and fails on any pixel where blue clearly leads |
 | Capture-caption check | The caption paints an opaque ground, clears AA against it, sits below the frame's midpoint and spans it as a strip |
+| `backNavigation.test.jsx` | Back, by header or by gesture, never reopens a finished screen, for every screen and opener in §3; the list is restored to its depth and offset. `check:browser` repeats the offset in a real engine, because jsdom never clamps `scrollTop` |
 | Shell checks | The header stays at the top, **the document itself never scrolls**, and any element whose computed overflow scrolls carries `data-scroll-region` |
 | `yarn profile:stream` / `profile:search` | The stream at 1000 items and the search mount at 400 rows, against pinned baselines |
 

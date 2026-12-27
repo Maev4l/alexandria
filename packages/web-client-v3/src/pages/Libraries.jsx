@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AppHeader from '@/components/AppHeader.jsx';
 import LibraryRow from '@/components/LibraryRow.jsx';
 import LibraryActionsSheet from '@/components/LibraryActionsSheet.jsx';
@@ -7,6 +7,7 @@ import PlateButton from '@/components/imprint/PlateButton.jsx';
 import PullToRefresh from '@/components/PullToRefresh.jsx';
 import { useLibraries } from '@/state/LibrariesContext.jsx';
 import { useAuth } from '@/auth/AuthContext.jsx';
+import { usePendingPlace, usePlace } from '@/lib/browsePlace.js';
 
 // Index letters (IndexLetter.jsx) mark POSITION within one alphabetical stream and stay
 // role="separator" — they are not structure, just a place a reader currently is. "Mine" and
@@ -39,6 +40,12 @@ const Libraries = () => {
   const { user } = useAuth();
   const [actionsFor, setActionsFor] = useState(null);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const scroller = useRef(null);
+  usePlace(usePendingPlace(), scroller, { isReady: !isLoading && !error });
+
+  // `openedFrom` lets the form step back here once it is done — see useLeaveFor.js.
+  const openNewLibrary = () => navigate('/libraries/new', { state: { openedFrom: pathname } });
 
   return (
     <div className="flex h-dvh flex-col bg-paper">
@@ -56,7 +63,7 @@ const Libraries = () => {
         }
       />
 
-      <PullToRefresh onRefresh={refresh} className="min-h-0 flex-1">
+      <PullToRefresh onRefresh={refresh} className="min-h-0 flex-1" ref={scroller}>
         <main>
           {/* The app's home screen — and, per the critique this fixes, the one route whose
               heading outline was entirely empty. The header carries the wordmark, not this
@@ -95,7 +102,7 @@ const Libraries = () => {
                 // the same precedent LibraryBrowse's empty state sets for its own add action.
                 <div className="m-4 border-2 border-ink p-8 text-center">
                   <p className="caps text-xs font-bold text-ink-soft">No libraries yet</p>
-                  <PlateButton className="mt-4" onClick={() => navigate('/libraries/new')}>
+                  <PlateButton className="mt-4" onClick={openNewLibrary}>
                     New library
                   </PlateButton>
                 </div>
@@ -119,7 +126,7 @@ const Libraries = () => {
       </PullToRefresh>
 
       <div className="pad-bottom-safe border-t-2 border-ink bg-paper p-4">
-        <PlateButton onClick={() => navigate('/libraries/new')}>New library</PlateButton>
+        <PlateButton onClick={openNewLibrary}>New library</PlateButton>
       </div>
 
       {actionsFor && (
