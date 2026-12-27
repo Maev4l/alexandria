@@ -24,6 +24,7 @@ import { contrastRatio } from '../src/lib/contrast.js';
 // MANIFEST below (see "catalogue fields render in mono wherever their fixture VALUE appears")
 // can never hand-drift from the data it is actually checking against.
 import { fictionItems, itemsByLibrary } from '../src/test/fixtures/items.js';
+import { hugeItems } from '../src/test/fixtures/huge.js';
 import { libraries as fixtureLibraries } from '../src/test/fixtures/libraries.js';
 import { eventsByItem } from '../src/test/fixtures/events.js';
 import { pairLoanEvents } from '../src/lib/loans.js';
@@ -3798,6 +3799,143 @@ try {
       'browse: edit, save, then Back lands on the list at the same offset',
       `on ${afterEdit.path} at ${afterEdit.top}px`,
     );
+  }
+
+  // ---- Deleting an item from deep in a long list ----
+  // No fixture library is both long and owned, and the mock acknowledges a DELETE without applying
+  // it. So this answers the API itself, from a copy of the huge fixture that really loses the item.
+  // In a context of its own: neither the interception nor the touch emulation may reach the checks
+  // that share `page`.
+  console.log('deleting an item from deep in a long list returns to the same place');
+  for (const leavesEarly of [false, true]) {
+    const name = leavesEarly ? 'delete, Back while it is pending' : 'delete';
+    const LIST = '/libraries/lib-huge';
+    let items = structuredClone(hugeItems);
+    let answerDelete;
+    const mayAnswer = leavesEarly
+      ? new Promise((resolve) => {
+          answerDelete = resolve;
+        })
+      : Promise.resolve();
+
+    const context = await browser.createBrowserContext();
+    const phone = await context.newPage();
+    await phone.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+    await phone.setRequestInterception(true);
+    phone.on('request', async (request) => {
+      const { pathname, searchParams } = new URL(request.url());
+      if (!pathname.startsWith('/api/v1')) {
+        request.continue();
+        return;
+      }
+      const answer = (body) =>
+        request.respond({ contentType: 'application/json', body: JSON.stringify(body) });
+      const path = pathname.replace('/api/v1', '');
+      if (path === '/libraries') {
+        answer({
+          libraries: [{ ...fixtureLibraries[0], id: 'lib-huge', name: 'Scale', sharedTo: [] }],
+        });
+      } else if (path === `${LIST}/items`) {
+        const start = Number(searchParams.get('nextToken') ?? 0);
+        const end = start + Number(searchParams.get('limit'));
+        const more = end < items.length ? { nextToken: String(end) } : {};
+        answer({ items: items.slice(start, end), ...more });
+      } else if (request.method() === 'DELETE') {
+        await mayAnswer;
+        items = items.filter((item) => !path.endsWith(`/${item.id}`));
+        answer(null);
+      } else if (path.endsWith('/events')) {
+        answer({ events: [] });
+      } else {
+        answer(items.find((item) => path.endsWith(`/${item.id}`)));
+      }
+    });
+
+    const tapButton = async (label) => {
+      const button = await phone.waitForFunction(
+        (text) =>
+          [...document.querySelectorAll('button')].find(
+            (b) => (b.getAttribute('aria-label') ?? b.textContent.trim()) === text,
+          ),
+        { timeout: 10_000 },
+        label,
+      );
+      await button.asElement().tap();
+    };
+    // Only rows wholly in view: a tap on any other would scroll the list first.
+    const look = () =>
+      phone.evaluate(() => {
+        const region = document.querySelector('[data-stream-scroller]');
+        if (!region) return { top: null, rows: [] };
+        const box = region.getBoundingClientRect();
+        const rows = [...region.querySelectorAll('a[href*="/items/"]')]
+          .map((a) => ({ href: a.getAttribute('href'), box: a.getBoundingClientRect() }))
+          .filter((row) => row.box.top >= box.top + 40 && row.box.bottom <= box.bottom)
+          .map((row) => ({ href: row.href, top: row.box.top }));
+        return { top: region.scrollTop, height: region.scrollHeight, rows };
+      });
+
+    // Through the libraries root, so that the back gesture at the end has somewhere to lead.
+    await phone.goto(`${BASE}/libraries`, { waitUntil: 'networkidle0' });
+    await (await phone.waitForSelector(`a[href="${LIST}"]`, { timeout: 10_000 })).tap();
+    await phone.waitForSelector('[data-stream-scroller] a[href*="/items/"]', { timeout: 10_000 });
+    const onePage = (await look()).height;
+    for (let i = 0; i < 6; i += 1) {
+      await phone.evaluate(() => {
+        const region = document.querySelector('[data-stream-scroller]');
+        region.scrollTop = region.scrollHeight;
+      });
+      await pause(250);
+    }
+    const left = await look();
+    const [above, target] = left.rows;
+
+    await (await phone.$(`a[href="${target.href}"]`)).tap();
+    await tapButton('Delete');
+    await tapButton('Delete for good');
+    if (leavesEarly) {
+      await pause(150);
+      await tapButton('Back');
+    }
+    await phone.waitForSelector('[data-stream-scroller] a[href*="/items/"]', { timeout: 10_000 });
+    await pause(400);
+    answerDelete?.();
+    await pause(400);
+    const returned = await look();
+    const aboveNow = returned.rows.find((row) => row.href === above.href);
+
+    record(
+      left.top > onePage * 3,
+      `${name}: the reader was several pages deep, so this is not vacuous`,
+      `left at ${left.top}px, one page is ${onePage}px tall`,
+    );
+    record(
+      !items.some((item) => target.href.endsWith(`/${item.id}`)),
+      `${name}: the item really was deleted`,
+      `${target.href} is still there`,
+    );
+    record(
+      Math.abs((returned.top ?? -1) - left.top) < 1 && Math.abs((aboveNow?.top ?? -1) - above.top) < 1,
+      `${name}: the list is at the same place, down to the row above`,
+      `list ${left.top} -> ${returned.top}px, row ${above.top} -> ${aboveNow?.top}px`,
+    );
+    // Not asserted when the reader leaves early: that list reloaded before the item was gone.
+    if (!leavesEarly) {
+      record(
+        !returned.rows.some((row) => row.href === target.href),
+        `${name}: the item is gone from the list`,
+        `${target.href} is still listed`,
+      );
+    }
+    await phone.goBack();
+    await pause(400);
+    const { pathname: behind } = new URL(phone.url());
+    record(
+      behind === '/libraries',
+      `${name}: the back gesture then leads to the libraries, never to the deleted item`,
+      `on ${behind}`,
+    );
+    await context.close();
   }
 
   // ---- A sheet freezes the scroll region, not just the document ----

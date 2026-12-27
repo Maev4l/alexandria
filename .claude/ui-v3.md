@@ -899,7 +899,7 @@ it**; the interval between writing one and breaking it can be a single commit.
 | Caps manifest in `check-browser.mjs` | Size, weight and tracking per published caps role |
 | Native-chrome pixel check | No platform-drawn control chrome. Samples the **rendered** field and fails on any pixel where blue clearly leads |
 | Capture-caption check | The caption paints an opaque ground, clears AA against it, sits below the frame's midpoint and spans it as a strip |
-| `backNavigation.test.jsx` | Back, by header or by gesture, never reopens a finished screen, for every screen and opener in §3; the list is restored to its depth and offset. `check:browser` repeats the offset in a real engine, because jsdom never clamps `scrollTop` |
+| `backNavigation.test.jsx` | Back, by header or by gesture, never reopens a finished screen, for every screen and opener in §3; the list is restored to its depth and offset. `check:browser` repeats the offset in a real engine, because jsdom never clamps `scrollTop`, and deletes an item from several pages deep, including with Back pressed while the delete is pending |
 | Shell checks | The header stays at the top, **the document itself never scrolls**, and any element whose computed overflow scrolls carries `data-scroll-region` |
 | `yarn profile:stream` / `profile:search` | The stream at 1000 items and the search mount at 400 rows, against pinned baselines |
 
